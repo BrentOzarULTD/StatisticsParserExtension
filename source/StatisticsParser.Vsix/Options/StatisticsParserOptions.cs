@@ -36,6 +36,7 @@ namespace StatisticsParser.Vsix.Options
         public const string TempTableNamesMoniker = "statisticsParser.tempTableNamesMode";
         public const string FontSizeMoniker = "statisticsParser.fontSize";
         public const string SuppressZeroColumnsMoniker = "statisticsParser.suppressZeroColumns";
+        public const string BandedRowsMoniker = "statisticsParser.bandedRows";
 
         // Initial values match registration.json defaults so reads before the first Refresh()
         // (e.g. a render that races package init) still produce sensible output.
@@ -43,6 +44,7 @@ namespace StatisticsParser.Vsix.Options
         public static TempTableNameMode TempTableNames = TempTableNameMode.QueryName;
         public static FontSizeOption FontSize = FontSizeOption.Normal;
         public static bool SuppressZeroColumns = true;
+        public static bool BandedRows = true;
 
         public static double ScaleFactor(FontSizeOption option)
         {
@@ -77,6 +79,8 @@ namespace StatisticsParser.Vsix.Options
                 FontSizeOption.Normal;
 
             SuppressZeroColumns = reader.GetValueOrThrow<bool>(SuppressZeroColumnsMoniker);
+
+            BandedRows = reader.GetValueOrThrow<bool>(BandedRowsMoniker);
         }
     }
 }

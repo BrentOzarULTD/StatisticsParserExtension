@@ -74,7 +74,8 @@ namespace StatisticsParser.Vsix.Controls
                     StatisticsParserOptions.ConvertCompletionTimeToLocalTimeMoniker,
                     StatisticsParserOptions.TempTableNamesMoniker,
                     StatisticsParserOptions.FontSizeMoniker,
-                    StatisticsParserOptions.SuppressZeroColumnsMoniker);
+                    StatisticsParserOptions.SuppressZeroColumnsMoniker,
+                    StatisticsParserOptions.BandedRowsMoniker);
             }).FileAndForget("StatisticsParser/SubscribeUnified");
 #pragma warning restore VSSDK007
         }
