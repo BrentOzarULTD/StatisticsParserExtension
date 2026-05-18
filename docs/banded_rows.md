@@ -53,6 +53,11 @@ Add a boolean property alongside `statisticsParser.suppressZeroColumns`:
   change correctly lands in the existing
   `else if (_lastParsed != null) Render(_lastText, _lastParsed)` branch of
   `OnSettingsChanged`.
+- Subscribe to `VSColorTheme.ThemeChanged` in `OnLoaded` (and unsubscribe in
+  `OnUnloaded`). The handler re-renders so `StatisticsViewBuilder` re-picks the
+  light/dark band for the new theme — the build-time light/dark branch does not
+  update on its own. `ThemeChanged` is raised on the UI thread, so the handler
+  calls `Render(_lastText, _lastParsed)` directly (no dispatcher hop).
 
 ### 4. `source/StatisticsParser.Vsix/Controls/StatisticsParserControl.xaml`
 
@@ -140,9 +145,9 @@ banding is invisible.
     then alternating.
   - The Total row is never shaded — it stays the plain tool-window background.
   - Light themes: band is a soft grey (`#E4E4E8`). Dark themes: band is the
-    theme-aware dark grey (`InactiveBorderBrushKey`). The dark-theme band's
-    color repaints on a live theme switch; the light/dark *choice* is re-decided
-    on the next render.
+    theme-aware dark grey (`InactiveBorderBrushKey`).
+  - Switch the VS theme live (light↔dark) with a result on screen: the band
+    updates immediately — the `VSColorTheme.ThemeChanged` handler re-renders.
   - Tools > Options > Statistics Parser > Banded Rows = off: grids re-render
     with uniform background, no banding (matches today's behavior).
   - Toggle back on: bands return. Confirm toggling does not re-run the parser.

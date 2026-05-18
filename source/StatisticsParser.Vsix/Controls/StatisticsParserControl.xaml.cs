@@ -62,6 +62,12 @@ namespace StatisticsParser.Vsix.Controls
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            // Re-render on a live VS theme switch: the light/dark row-banding choice in
+            // StatisticsViewBuilder is decided when grids are built, so it must be re-evaluated.
+            // -= first guards against a double subscription if Loaded fires without a paired
+            // Unloaded.
+            VSColorTheme.ThemeChanged -= OnThemeChanged;
+            VSColorTheme.ThemeChanged += OnThemeChanged;
 #pragma warning disable VSSDK007
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
@@ -84,6 +90,15 @@ namespace StatisticsParser.Vsix.Controls
         {
             _settingsSubscription?.Dispose();
             _settingsSubscription = null;
+            VSColorTheme.ThemeChanged -= OnThemeChanged;
+        }
+
+        private void OnThemeChanged(ThemeChangedEventArgs e)
+        {
+            // VSColorTheme.ThemeChanged is raised on the UI thread. Rebuild so
+            // StatisticsViewBuilder re-picks the light/dark row band for the new theme.
+            if (_lastParsed != null)
+                Render(_lastText, _lastParsed);
         }
 
         private void OnSettingsChanged(SettingsUpdate update)
