@@ -195,6 +195,7 @@ namespace StatisticsParser.Vsix.Controls
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             AddIoColumns(dataGrid, columns, includeRowNum, hideRowNumHeader: false);
+            ApplyRowBanding(dataGrid);
 
             var totalGrid = new DataGrid
             {
@@ -208,6 +209,7 @@ namespace StatisticsParser.Vsix.Controls
                 FontWeight = FontWeights.Bold,
             };
             AddIoColumns(totalGrid, columns, includeRowNum, hideRowNumHeader: true);
+            // No banding on the Total grid — its single row stays the plain tool-window background.
 
             SyncColumnWidths(dataGrid, totalGrid);
 
@@ -396,6 +398,7 @@ namespace StatisticsParser.Vsix.Controls
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             AddTimeColumns(dataGrid);
+            ApplyRowBanding(dataGrid);
 
             var totalGrid = new DataGrid
             {
@@ -409,6 +412,7 @@ namespace StatisticsParser.Vsix.Controls
                 FontWeight = FontWeights.Bold,
             };
             AddTimeColumns(totalGrid);
+            // No banding on the Total grid — its single row stays the plain tool-window background.
 
             SyncColumnWidths(dataGrid, totalGrid);
 
@@ -429,7 +433,57 @@ namespace StatisticsParser.Vsix.Controls
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
             AddTimeColumns(grid);
+            ApplyRowBanding(grid);
             return grid;
+        }
+
+        // Light-theme band: a fixed soft grey. Dark themes use the theme brush instead (below).
+        private static readonly Brush LightThemeBandBrush = CreateLightThemeBandBrush();
+
+        private static Brush CreateLightThemeBandBrush()
+        {
+            var brush = new SolidColorBrush(Color.FromRgb(0xE4, 0xE4, 0xE8));
+            brush.Freeze();
+            return brush;
+        }
+
+        // Zebra striping with the first row shaded. RowBackground covers alternation index 0
+        // (1st, 3rd, ... rows); AlternatingRowBackground (index 1) keeps the implicit DataGrid
+        // style's tool-window background. On dark themes the band is bound to the theme-aware
+        // InactiveBorderBrushKey (a dark grey that repaints on a live theme switch); on light
+        // themes it is a fixed soft grey (#E4E4E8). Not applied to the single-row Total grids —
+        // those stay the plain tool-window background. When banding is off the grid keeps the
+        // implicit-style default (RowBackground == AlternatingRowBackground == uniform background).
+        private static void ApplyRowBanding(DataGrid grid)
+        {
+            if (!StatisticsParserOptions.BandedRows) return;
+            grid.AlternationCount = 2;
+            if (IsDarkTheme())
+            {
+                grid.SetResourceReference(
+                    DataGrid.RowBackgroundProperty,
+                    EnvironmentColors.InactiveBorderBrushKey);
+            }
+            else
+            {
+                grid.RowBackground = LightThemeBandBrush;
+            }
+        }
+
+        // Light vs dark detection from the luminance of the themed tool-window text color:
+        // bright text => dark theme. Defaults to light (false) when the color cannot be read.
+        private static bool IsDarkTheme()
+        {
+            try
+            {
+                var c = VSColorTheme.GetThemedColor(EnvironmentColors.ToolWindowTextColorKey);
+                double luminance = (0.299 * c.R + 0.587 * c.G + 0.114 * c.B) / 255.0;
+                return luminance > 0.5;
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private static void AddTimeColumns(DataGrid grid)
