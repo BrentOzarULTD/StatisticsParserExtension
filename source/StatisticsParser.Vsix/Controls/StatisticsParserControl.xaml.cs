@@ -201,7 +201,7 @@ namespace StatisticsParser.Vsix.Controls
                             ContentPanel.Children.Add(StatisticsViewBuilder.BuildError(er.Text));
                             break;
                         case CompletionTimeRow ct:
-                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildCompletion(ct.Timestamp, lang));
+                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildCompletion(ct));
                             break;
                         case InfoRow ir:
                             ContentPanel.Children.Add(StatisticsViewBuilder.BuildInfo(ir.Text));

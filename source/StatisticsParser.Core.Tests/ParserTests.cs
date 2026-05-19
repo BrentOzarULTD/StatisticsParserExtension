@@ -239,6 +239,7 @@ public class ParserTests
         Assert.Equal(expected, completion.Timestamp);
         // Lock in offset-preservation: parser must NOT normalize to UTC.
         Assert.Equal(TimeSpan.FromHours(-4), completion.Timestamp.Offset);
+        Assert.Equal("Completion time: ", completion.Label);
     }
 
     [Fact]

@@ -158,20 +158,21 @@ namespace StatisticsParser.Vsix.Controls
             };
         }
 
-        public static FrameworkElement BuildCompletion(DateTimeOffset timestamp, ParserLanguage lang)
+        public static FrameworkElement BuildCompletion(CompletionTimeRow row)
         {
             // Locale-aware date with the time kept at tick precision (HH:mm:ss.fffffff) plus the
             // UTC offset. Example en-US: "5/27/2025 10:32:37.8122685 -04:00". The date itself
-            // follows the SSMS UI locale (CurrentCulture); only the leading label is localized to
-            // the parsed language.
+            // follows the SSMS UI locale (CurrentCulture); the leading label is echoed verbatim
+            // from the message, so it is in whatever language SSMS emitted it.
             var dt = StatisticsParserOptions.ConvertCompletionTimeToLocalTime
-                ? timestamp.ToLocalTime()
-                : timestamp;
+                ? row.Timestamp.ToLocalTime()
+                : row.Timestamp;
             var pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern + " HH:mm:ss.fffffff zzz";
             var formatted = dt.ToString(pattern, CultureInfo.CurrentCulture);
+            var label = string.IsNullOrEmpty(row.Label) ? "Completion time: " : row.Label;
             return new TextBox
             {
-                Text = lang.CompletionTimeDisplayLabel + formatted,
+                Text = label + formatted,
                 Margin = new Thickness(0, 4, 0, 4),
             };
         }

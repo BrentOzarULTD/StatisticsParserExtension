@@ -37,7 +37,9 @@ public class ParserItalianTests
         " tempo di CPU = 657 ms, tempo trascorso = 944 ms.\n" +
         "\n" +
         "Messaggio 207, livello 16, stato 1, riga 1\n" +
-        "Il nome di colonna 'test' non è valido.\n";
+        "Il nome di colonna 'test' non è valido.\n" +
+        "\n" +
+        "Ora di completamento: 2026-05-19T13:34:31.9931250-04:00\n";
 
     [Fact]
     public void ParseData_ItalianSample_ProducesOneIoGroupWithTwentyRows()
@@ -143,6 +145,23 @@ public class ParserItalianTests
 
         var info = result.Data.OfType<InfoRow>().Select(r => r.Text).ToList();
         Assert.DoesNotContain("Messaggio 207, livello 16, stato 1, riga 1", info);
+    }
+
+    // The completion-time line is emitted by SSMS in its UI language ("Ora di completamento: ");
+    // it must be recognized and the localized label echoed back on the row.
+    [Fact]
+    public void ParseData_ItalianSample_CompletionTimeIsParsed()
+    {
+        var result = Parser.ParseData(ItalianLargeBatchSample, ParserLanguage.Italian);
+
+        var completion = Assert.Single(result.Data.OfType<CompletionTimeRow>());
+        var expected = System.DateTimeOffset.Parse(
+            "2026-05-19T13:34:31.9931250-04:00",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal);
+        Assert.Equal(expected, completion.Timestamp);
+        Assert.Equal("Ora di completamento: ", completion.Label);
+        Assert.Empty(result.Data.OfType<InfoRow>());
     }
 
     [Fact]

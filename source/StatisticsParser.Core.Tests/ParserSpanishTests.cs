@@ -42,7 +42,7 @@ public class ParserSpanishTests
         "\n" +
         " Tiempos de ejecución de SQL Server:\n" +
         "   Tiempo de CPU = 0 ms, tiempo transcurrido = 0 ms.\n" +
-        "Completion time: 2025-05-27T10:32:37.8122685-04:00\n";
+        "Hora de finalización: 2025-05-27T10:32:37.8122685-04:00\n";
 
     [Fact]
     public void ParseData_SpanishSample_ProducesTwoIoGroups()
@@ -191,6 +191,8 @@ public class ParserSpanishTests
             DateTimeStyles.AssumeUniversal);
         Assert.Equal(expected, completion.Timestamp);
         Assert.Equal(TimeSpan.FromHours(-4), completion.Timestamp.Offset);
+        // The SSMS-localized Spanish label must be recognized and echoed back verbatim.
+        Assert.Equal("Hora de finalización: ", completion.Label);
     }
 
     [Fact]

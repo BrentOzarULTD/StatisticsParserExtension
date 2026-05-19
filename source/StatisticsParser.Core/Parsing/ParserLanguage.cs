@@ -17,7 +17,6 @@ public sealed class ParserLanguage
     public string Milliseconds { get; set; } = "";
     public IReadOnlyList<string> RowsAffected { get; set; } = Array.Empty<string>();
     public IReadOnlyList<string> ErrorMsg { get; set; } = Array.Empty<string>();
-    public string CompletionTimeLabel { get; set; } = "";
 
     public IReadOnlyList<string> Scan { get; set; } = Array.Empty<string>();
     public IReadOnlyList<string> Logical { get; set; } = Array.Empty<string>();
@@ -65,7 +64,6 @@ public sealed class ParserLanguage
     public string TotalsLabel { get; set; } = "";
     public string CompileSectionLabel { get; set; } = "";
     public string ExecutionSectionLabel { get; set; } = "";
-    public string CompletionTimeDisplayLabel { get; set; } = "";
 
     public static ParserLanguage English { get; } = new ParserLanguage
     {
@@ -79,7 +77,6 @@ public sealed class ParserLanguage
         Milliseconds = "ms",
         RowsAffected = new[] { "row(s) affected", "row affected", "rows affected" },
         ErrorMsg = new[] { "Msg" },
-        CompletionTimeLabel = "Completion time: ",
         Scan = new[] { "scan count" },
         Logical = new[] { "logical reads" },
         Physical = new[] { "physical reads" },
@@ -115,8 +112,7 @@ public sealed class ParserLanguage
         TotalLabel = "Total",
         TotalsLabel = "Totals:",
         CompileSectionLabel = "SQL Server parse and compile time",
-        ExecutionSectionLabel = "SQL Server Execution Times",
-        CompletionTimeDisplayLabel = "Completion time: "
+        ExecutionSectionLabel = "SQL Server Execution Times"
     };
 
     public static ParserLanguage Spanish { get; } = new ParserLanguage
@@ -132,8 +128,7 @@ public sealed class ParserLanguage
         // English fallbacks: a Spanish-language SQL Server session still emits the
         // rows-affected line in English ("(N rows affected)").
         RowsAffected = new[] { "filas afectadas", "fila afectada", "rows affected", "row affected", "row(s) affected" },
-        ErrorMsg = new[] { "Msg" },
-        CompletionTimeLabel = "Completion time: ",
+        ErrorMsg = new[] { "Mens", "Msg" },
         Scan = new[] { "recuento de exámenes", "número de examen" },
         Logical = new[] { "lecturas lógicas" },
         Physical = new[] { "lecturas físicas" },
@@ -169,8 +164,7 @@ public sealed class ParserLanguage
         TotalLabel = "Total",
         TotalsLabel = "Totales:",
         CompileSectionLabel = "Tiempo de análisis y compilación de SQL Server",
-        ExecutionSectionLabel = "Tiempos de ejecución de SQL Server",
-        CompletionTimeDisplayLabel = "Completion time: "
+        ExecutionSectionLabel = "Tiempos de ejecución de SQL Server"
     };
 
     public static ParserLanguage Italian { get; } = new ParserLanguage
@@ -189,8 +183,7 @@ public sealed class ParserLanguage
         // "Mes" prefix-matches SQL Server's Italian error lines ("Messaggio NNN, livello ...");
         // "Msg" catches errors an Italian-localized server still emits in English. Error-line
         // detection is a prefix match (see DetermineRowType), so the truncated "Mes" is enough.
-        ErrorMsg = new[] { "Mes", "Msg" },
-        CompletionTimeLabel = "Completion time: ",
+        ErrorMsg = new[] { "Mes", "Messaggio", "Msg" },
         Scan = new[] { "conteggio analisi" },
         Logical = new[] { "letture logiche" },
         Physical = new[] { "letture fisiche" },
@@ -226,8 +219,7 @@ public sealed class ParserLanguage
         TotalLabel = "Totale",
         TotalsLabel = "Totali:",
         CompileSectionLabel = "Tempo di analisi e compilazione SQL Server",
-        ExecutionSectionLabel = "Tempo di esecuzione SQL Server",
-        CompletionTimeDisplayLabel = "Completion time: "
+        ExecutionSectionLabel = "Tempo di esecuzione SQL Server"
     };
 
     public static IReadOnlyList<ParserLanguage> All { get; } = new[] { English, Spanish, Italian };

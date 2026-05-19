@@ -36,7 +36,6 @@ public class ParserLanguageTests
         Assert.False(string.IsNullOrEmpty(lang.CpuTime));
         Assert.False(string.IsNullOrEmpty(lang.ElapsedTime));
         Assert.False(string.IsNullOrEmpty(lang.Milliseconds));
-        Assert.False(string.IsNullOrEmpty(lang.CompletionTimeLabel));
 
         Assert.NotEmpty(lang.ErrorMsg);
         Assert.NotEmpty(lang.RowsAffected);
@@ -134,7 +133,6 @@ public class ParserLanguageTests
         Assert.False(string.IsNullOrEmpty(lang.TotalsLabel));
         Assert.False(string.IsNullOrEmpty(lang.CompileSectionLabel));
         Assert.False(string.IsNullOrEmpty(lang.ExecutionSectionLabel));
-        Assert.False(string.IsNullOrEmpty(lang.CompletionTimeDisplayLabel));
     }
 
     [Fact]

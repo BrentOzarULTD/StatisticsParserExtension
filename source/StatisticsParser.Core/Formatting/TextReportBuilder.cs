@@ -77,7 +77,7 @@ public static class TextReportBuilder
                     AppendBlock(sb, er.Text);
                     break;
                 case CompletionTimeRow ct:
-                    AppendCompletion(sb, ct.Timestamp);
+                    AppendCompletion(sb, ct);
                     break;
                 case InfoRow ir:
                     AppendBlock(sb, ir.Text);
@@ -147,12 +147,15 @@ public static class TextReportBuilder
         sb.AppendLine();
     }
 
-    private static void AppendCompletion(StringBuilder sb, DateTimeOffset timestamp)
+    private static void AppendCompletion(StringBuilder sb, CompletionTimeRow row)
     {
-        var local = timestamp.ToLocalTime();
+        var local = row.Timestamp.ToLocalTime();
         var pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern + " HH:mm:ss.fffffff zzz";
         var formatted = local.ToString(pattern, CultureInfo.CurrentCulture);
-        sb.Append("Completion time: ").Append(formatted).AppendLine();
+        // Echo the label verbatim from the message (e.g. "Hora de finalización: "); fall back
+        // to the English label for rows constructed without a parsed message line.
+        var label = string.IsNullOrEmpty(row.Label) ? "Completion time: " : row.Label;
+        sb.Append(label).Append(formatted).AppendLine();
         sb.AppendLine();
     }
 
