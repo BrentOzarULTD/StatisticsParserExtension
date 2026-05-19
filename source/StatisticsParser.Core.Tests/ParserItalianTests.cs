@@ -111,6 +111,7 @@ public class ParserItalianTests
 
         var rowsAffected = Assert.Single(result.Data.OfType<RowsAffectedRow>());
         Assert.Equal(25499, rowsAffected.Count);
+        Assert.Equal("righe interessate", rowsAffected.Label);
 
         var compile = Assert.Single(result.Data.OfType<TimeRow>(), r => r.RowType == RowType.CompileTime);
         Assert.Equal(0, compile.CpuMs);

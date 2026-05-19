@@ -71,7 +71,7 @@ public static class TextReportBuilder
                     AppendIoGroup(sb, g);
                     break;
                 case RowsAffectedRow ra:
-                    AppendRowsAffected(sb, ra.Count);
+                    AppendRowsAffected(sb, ra);
                     break;
                 case ErrorRow er:
                     AppendBlock(sb, er.Text);
@@ -123,10 +123,21 @@ public static class TextReportBuilder
         sb.AppendLine();
     }
 
-    private static void AppendRowsAffected(StringBuilder sb, int count)
+    private static void AppendRowsAffected(StringBuilder sb, RowsAffectedRow row)
     {
-        sb.Append(count.ToString("N0", CultureInfo.CurrentCulture));
-        sb.Append(" row").Append(count == 1 ? string.Empty : "s").Append(" affected").AppendLine();
+        sb.Append(row.Count.ToString("N0", CultureInfo.CurrentCulture));
+        if (!string.IsNullOrEmpty(row.Label))
+        {
+            // Phrase taken verbatim from the message — already correctly
+            // singular/plural and in whatever language SQL Server emitted.
+            sb.Append(' ').Append(row.Label);
+        }
+        else
+        {
+            // Fallback for rows constructed without a parsed message line.
+            sb.Append(" row").Append(row.Count == 1 ? string.Empty : "s").Append(" affected");
+        }
+        sb.AppendLine();
         sb.AppendLine();
     }
 

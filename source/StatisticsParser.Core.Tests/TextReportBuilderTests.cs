@@ -56,6 +56,26 @@ public class TextReportBuilderTests
     }
 
     [Fact]
+    public void Build_RowsAffected_UsesMessagePhraseVerbatim()
+    {
+        WithEnUs(() =>
+        {
+            // The phrase from the message wins over the English fallback, so a
+            // localized batch copies out with the words SQL Server actually printed.
+            var parsed = new ParseResult
+            {
+                Data = new List<IResultRow>
+                {
+                    new RowsAffectedRow { Count = 1594, Label = "filas afectadas" },
+                },
+            };
+            var text = TextReportBuilder.Build(parsed);
+            Assert.Contains("1,594 filas afectadas" + Nl, text);
+            Assert.DoesNotContain("rows affected", text);
+        });
+    }
+
+    [Fact]
     public void Build_ErrorRow_PreservesText()
     {
         var parsed = new ParseResult

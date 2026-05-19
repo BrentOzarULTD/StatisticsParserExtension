@@ -195,7 +195,7 @@ namespace StatisticsParser.Vsix.Controls
                             ContentPanel.Children.Add(StatisticsViewBuilder.BuildIoSection(g, lang));
                             break;
                         case RowsAffectedRow ra:
-                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildRowsAffected(ra.Count, lang));
+                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildRowsAffected(ra, lang));
                             break;
                         case ErrorRow er:
                             ContentPanel.Children.Add(StatisticsViewBuilder.BuildError(er.Text));

@@ -135,8 +135,6 @@ public class ParserLanguageTests
         Assert.False(string.IsNullOrEmpty(lang.CompileSectionLabel));
         Assert.False(string.IsNullOrEmpty(lang.ExecutionSectionLabel));
         Assert.False(string.IsNullOrEmpty(lang.CompletionTimeDisplayLabel));
-        Assert.False(string.IsNullOrEmpty(lang.RowsAffectedSuffix));
-        Assert.False(string.IsNullOrEmpty(lang.RowAffectedSuffix));
     }
 
     [Fact]

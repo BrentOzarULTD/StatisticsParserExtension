@@ -169,7 +169,9 @@ public class ParserSpanishTests
         var rowsAffected = result.Data.OfType<RowsAffectedRow>().ToList();
         Assert.Equal(2, rowsAffected.Count);
         Assert.Equal(13431682, rowsAffected[0].Count);
+        Assert.Equal("filas afectadas", rowsAffected[0].Label);
         Assert.Equal(233033, rowsAffected[1].Count);
+        Assert.Equal("filas afectadas", rowsAffected[1].Label);
 
         var errors = result.Data.OfType<ErrorRow>().ToList();
         Assert.Equal(2, errors.Count);
@@ -221,7 +223,8 @@ public class ParserSpanishTests
     {
         // A Spanish-language SQL Server session emits STATISTICS output in Spanish but the
         // rows-affected line in English. Both plural and singular English forms must classify
-        // as RowsAffected rows, not fall through to plain InfoRows.
+        // as RowsAffected rows, not fall through to plain InfoRows. The captured Label must
+        // reflect the English phrase actually printed, not a synthesized Spanish suffix.
         const string sample =
             "(2 rows affected)\n" +
             "(1 row affected)\n";
@@ -231,7 +234,9 @@ public class ParserSpanishTests
         var rowsAffected = result.Data.OfType<RowsAffectedRow>().ToList();
         Assert.Equal(2, rowsAffected.Count);
         Assert.Equal(2, rowsAffected[0].Count);
+        Assert.Equal("rows affected", rowsAffected[0].Label);
         Assert.Equal(1, rowsAffected[1].Count);
+        Assert.Equal("row affected", rowsAffected[1].Label);
         Assert.Empty(result.Data.OfType<InfoRow>());
     }
 }

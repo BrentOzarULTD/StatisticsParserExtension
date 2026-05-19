@@ -210,7 +210,9 @@ public class ParserTests
         var rowsAffected = result.Data.OfType<RowsAffectedRow>().ToList();
         Assert.Equal(2, rowsAffected.Count);
         Assert.Equal(13431682, rowsAffected[0].Count);
+        Assert.Equal("row(s) affected", rowsAffected[0].Label);
         Assert.Equal(233033, rowsAffected[1].Count);
+        Assert.Equal("row(s) affected", rowsAffected[1].Label);
     }
 
     [Fact]

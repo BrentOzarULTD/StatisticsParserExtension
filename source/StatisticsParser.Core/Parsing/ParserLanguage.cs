@@ -66,9 +66,6 @@ public sealed class ParserLanguage
     public string CompileSectionLabel { get; set; } = "";
     public string ExecutionSectionLabel { get; set; } = "";
     public string CompletionTimeDisplayLabel { get; set; } = "";
-    // Leading space included — concatenated directly after the formatted count for display.
-    public string RowsAffectedSuffix { get; set; } = "";
-    public string RowAffectedSuffix { get; set; } = "";
 
     public static ParserLanguage English { get; } = new ParserLanguage
     {
@@ -119,9 +116,7 @@ public sealed class ParserLanguage
         TotalsLabel = "Totals:",
         CompileSectionLabel = "SQL Server parse and compile time",
         ExecutionSectionLabel = "SQL Server Execution Times",
-        CompletionTimeDisplayLabel = "Completion time: ",
-        RowsAffectedSuffix = " rows affected",
-        RowAffectedSuffix = " row affected"
+        CompletionTimeDisplayLabel = "Completion time: "
     };
 
     public static ParserLanguage Spanish { get; } = new ParserLanguage
@@ -175,9 +170,7 @@ public sealed class ParserLanguage
         TotalsLabel = "Totales:",
         CompileSectionLabel = "Tiempo de análisis y compilación de SQL Server",
         ExecutionSectionLabel = "Tiempos de ejecución de SQL Server",
-        CompletionTimeDisplayLabel = "Completion time: ",
-        RowsAffectedSuffix = " filas afectadas",
-        RowAffectedSuffix = " fila afectada"
+        CompletionTimeDisplayLabel = "Completion time: "
     };
 
     public static ParserLanguage Italian { get; } = new ParserLanguage
@@ -234,9 +227,7 @@ public sealed class ParserLanguage
         TotalsLabel = "Totali:",
         CompileSectionLabel = "Tempo di analisi e compilazione SQL Server",
         ExecutionSectionLabel = "Tempo di esecuzione SQL Server",
-        CompletionTimeDisplayLabel = "Completion time: ",
-        RowsAffectedSuffix = " righe interessate",
-        RowAffectedSuffix = " riga interessata"
+        CompletionTimeDisplayLabel = "Completion time: "
     };
 
     public static IReadOnlyList<ParserLanguage> All { get; } = new[] { English, Spanish, Italian };

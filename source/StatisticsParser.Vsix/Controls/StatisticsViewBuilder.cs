@@ -107,12 +107,16 @@ namespace StatisticsParser.Vsix.Controls
             };
         }
 
-        public static FrameworkElement BuildRowsAffected(int count, ParserLanguage lang)
+        public static FrameworkElement BuildRowsAffected(RowsAffectedRow row, ParserLanguage lang)
         {
+            var text = row.Count.ToString("N0", NumberFormatFor(lang));
+            if (!string.IsNullOrEmpty(row.Label))
+                text += " " + row.Label;
             return new TextBox
             {
-                Text = count.ToString("N0", NumberFormatFor(lang))
-                    + (count == 1 ? lang.RowAffectedSuffix : lang.RowsAffectedSuffix),
+                // Suffix is taken verbatim from the message ("rows affected",
+                // "filas afectadas", …) so it matches the actual SQL Server output.
+                Text = text,
                 // Bold rather than SemiBold: in Segoe UI at this size the SemiBold comma renders
                 // with a stubby tail that reads as truncated next to the Bold comma in Total rows.
                 FontWeight = FontWeights.Bold,

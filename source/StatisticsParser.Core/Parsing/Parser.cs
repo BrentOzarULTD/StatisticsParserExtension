@@ -17,8 +17,10 @@ public static class Parser
     private static readonly Regex IoSegmentRegex =
         new Regex(@"^(.+?)\s+(-?\d+)$", RegexOptions.Compiled);
 
+    // Greedy phrase capture so the inner ")" of "row(s) affected" is not mistaken
+    // for the closing paren; the trailing \) anchors to the last ")" on the line.
     private static readonly Regex RowsAffectedNumberRegex =
-        new Regex(@"\((\d+)\s", RegexOptions.Compiled);
+        new Regex(@"\((\d+)\s+(.+)\)", RegexOptions.Compiled);
 
     private static readonly char[] LineSeparators = { '\n' };
     private static readonly char[] SegmentTrimChars = { '.', ' ', '\t' };
@@ -468,10 +470,14 @@ public static class Parser
     private static void HandleRowsAffected(ParseContext ctx, string line)
     {
         var count = 0;
+        var label = "";
         var m = RowsAffectedNumberRegex.Match(line);
         if (m.Success)
+        {
             int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out count);
-        ctx.Result.Data.Add(new RowsAffectedRow { Count = count });
+            label = m.Groups[2].Value.Trim();
+        }
+        ctx.Result.Data.Add(new RowsAffectedRow { Count = count, Label = label });
     }
 
     private static void HandleError(ParseContext ctx, string line)

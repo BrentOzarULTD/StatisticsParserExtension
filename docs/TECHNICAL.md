@@ -219,7 +219,6 @@ Display fields (used by the rendering layer, not the parser):
 | `CpuLabel` / `ElapsedLabel` / `TotalLabel` / `TotalsLabel` | `string` | Localized time-grid and section labels. |
 | `CompileSectionLabel` / `ExecutionSectionLabel` | `string` | Localized time-section labels (the `compiletime`/`executiontime` headers without trailing colon). |
 | `CompletionTimeDisplayLabel` | `string` | Localized prefix for the rendered completion-time line. |
-| `RowsAffectedSuffix` / `RowAffectedSuffix` | `string` | Localized plural/singular "rows affected" suffix used for display (leading space included). |
 
 **Detection**: `static ParserLanguage Detect(string text)` scores each language by counting unambiguous markers in the text (IO-line table prefix, the CPU-time fragment, the execution/compile-time headers, rows-affected phrases) and returns the strictly-highest scorer; falls back to `English` on null/empty input, no markers, or a tie.
 
