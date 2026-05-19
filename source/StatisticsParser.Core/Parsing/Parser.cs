@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using StatisticsParser.Core.Models;
@@ -17,11 +18,26 @@ public static class Parser
     private static readonly Regex IoSegmentRegex =
         new Regex(@"^(.+?)\s+(-?\d+)$", RegexOptions.Compiled);
 
+    // Greedy phrase capture so the inner ")" of "row(s) affected" is not mistaken
+    // for the closing paren; the trailing \) anchors to the last ")" on the line.
     private static readonly Regex RowsAffectedNumberRegex =
-        new Regex(@"\((\d+)\s", RegexOptions.Compiled);
+        new Regex(@"\((\d+)\s+(.+)\)", RegexOptions.Compiled);
 
     private static readonly char[] LineSeparators = { '\n' };
     private static readonly char[] SegmentTrimChars = { '.', ' ', '\t' };
+
+    // Completion-time labels, rows-affected phrases, and error-header markers are emitted by
+    // the SSMS client in its UI language, which is independent of the SQL Server session
+    // language the parser detects from the STATISTICS output. Match them against every known
+    // language variant so they are recognized regardless of the detected language.
+    private static readonly string[] CompletionTimeLabels =
+        { "Completion time: ", "Hora de finalización: ", "Ora di completamento: " };
+
+    private static readonly string[] RowsAffectedPhrases =
+        ParserLanguage.All.SelectMany(l => l.RowsAffected).Distinct().ToArray();
+
+    private static readonly string[] ErrorMarkers =
+        ParserLanguage.All.SelectMany(l => l.ErrorMsg).Distinct().ToArray();
 
     public static ParseResult ParseData(string text)
         => ParseData(text, ParserLanguage.English, suppressZeroColumns: true);
@@ -31,7 +47,7 @@ public static class Parser
 
     public static ParseResult ParseData(string text, ParserLanguage lang, bool suppressZeroColumns)
     {
-        var result = new ParseResult();
+        var result = new ParseResult { Language = lang };
         if (string.IsNullOrEmpty(text))
             return result;
 
@@ -122,22 +138,30 @@ public static class Parser
         if (string.Equals(trimmed, lang.CompileTime, StringComparison.OrdinalIgnoreCase))
             return RowType.CompileTime;
 
-        for (int i = 0; i < lang.RowsAffected.Count; i++)
+        // Rows-affected, error, and completion-time lines are SSMS-client text — see the
+        // CompletionTimeLabels/RowsAffectedPhrases/ErrorMarkers comment above. They are
+        // matched against every language's variants, not just the detected language's.
+        for (int i = 0; i < RowsAffectedPhrases.Length; i++)
         {
-            if (line.IndexOf(lang.RowsAffected[i], StringComparison.OrdinalIgnoreCase) >= 0)
+            if (line.IndexOf(RowsAffectedPhrases[i], StringComparison.OrdinalIgnoreCase) >= 0)
                 return RowType.RowsAffected;
         }
 
-        if (lang.ErrorMsg.Length > 0
-            && line.StartsWith(lang.ErrorMsg, StringComparison.Ordinal))
+        // Error lines are matched by prefix: English/Spanish "Msg NNN, ...", Italian
+        // "Messaggio NNN, ..." (caught by the "Mes" prefix). A line starting with any
+        // configured marker, in any language, is an error row.
+        for (int i = 0; i < ErrorMarkers.Length; i++)
         {
-            if (line.Length == lang.ErrorMsg.Length || line[lang.ErrorMsg.Length] == ' ')
+            if (ErrorMarkers[i].Length > 0
+                && line.StartsWith(ErrorMarkers[i], StringComparison.Ordinal))
                 return RowType.Error;
         }
 
-        if (lang.CompletionTimeLabel.Length > 0
-            && line.StartsWith(lang.CompletionTimeLabel, StringComparison.Ordinal))
-            return RowType.CompletionTime;
+        for (int i = 0; i < CompletionTimeLabels.Length; i++)
+        {
+            if (line.StartsWith(CompletionTimeLabels[i], StringComparison.Ordinal))
+                return RowType.CompletionTime;
+        }
 
         return RowType.None;
     }
@@ -465,10 +489,14 @@ public static class Parser
     private static void HandleRowsAffected(ParseContext ctx, string line)
     {
         var count = 0;
+        var label = "";
         var m = RowsAffectedNumberRegex.Match(line);
         if (m.Success)
+        {
             int.TryParse(m.Groups[1].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out count);
-        ctx.Result.Data.Add(new RowsAffectedRow { Count = count });
+            label = m.Groups[2].Value.Trim();
+        }
+        ctx.Result.Data.Add(new RowsAffectedRow { Count = count, Label = label });
     }
 
     private static void HandleError(ParseContext ctx, string line)
@@ -486,7 +514,19 @@ public static class Parser
 
     private static void HandleCompletionTime(ParseContext ctx, string line)
     {
-        var payload = line.Substring(ctx.Lang.CompletionTimeLabel.Length).Trim();
+        // Identify which label the line starts with so it can be stripped from the payload
+        // and stored verbatim on the row for the rendering layer to echo back.
+        var label = "";
+        for (int i = 0; i < CompletionTimeLabels.Length; i++)
+        {
+            if (line.StartsWith(CompletionTimeLabels[i], StringComparison.Ordinal))
+            {
+                label = CompletionTimeLabels[i];
+                break;
+            }
+        }
+
+        var payload = line.Substring(label.Length).Trim();
         // Preserve the server's reported offset on the parsed DateTimeOffset so the rendering
         // layer can display either the original offset (when "Convert Time" is unchecked) or
         // the local-time conversion (when checked) from the same Timestamp value.
@@ -496,7 +536,7 @@ public static class Parser
                 DateTimeStyles.AssumeUniversal,
                 out var ts))
         {
-            ctx.Result.Data.Add(new CompletionTimeRow { Timestamp = ts });
+            ctx.Result.Data.Add(new CompletionTimeRow { Timestamp = ts, Label = label });
         }
         else
         {

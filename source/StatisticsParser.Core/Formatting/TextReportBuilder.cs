@@ -39,7 +39,7 @@ public static class TextReportBuilder
             { IoColumn.PercentRead,            "% Logical Reads of Total Reads" },
         };
 
-    public static string Build(ParseResult? parsed)
+    public static string Build(ParseResult? parsed, bool convertCompletionTimeToLocalTime = false)
     {
         if (parsed == null || parsed.Data == null || parsed.Data.Count == 0)
             return string.Empty;
@@ -71,13 +71,13 @@ public static class TextReportBuilder
                     AppendIoGroup(sb, g);
                     break;
                 case RowsAffectedRow ra:
-                    AppendRowsAffected(sb, ra.Count);
+                    AppendRowsAffected(sb, ra);
                     break;
                 case ErrorRow er:
                     AppendBlock(sb, er.Text);
                     break;
                 case CompletionTimeRow ct:
-                    AppendCompletion(sb, ct.Timestamp);
+                    AppendCompletion(sb, ct, convertCompletionTimeToLocalTime);
                     break;
                 case InfoRow ir:
                     AppendBlock(sb, ir.Text);
@@ -123,10 +123,21 @@ public static class TextReportBuilder
         sb.AppendLine();
     }
 
-    private static void AppendRowsAffected(StringBuilder sb, int count)
+    private static void AppendRowsAffected(StringBuilder sb, RowsAffectedRow row)
     {
-        sb.Append(count.ToString("N0", CultureInfo.CurrentCulture));
-        sb.Append(" row").Append(count == 1 ? string.Empty : "s").Append(" affected").AppendLine();
+        sb.Append(row.Count.ToString("N0", CultureInfo.CurrentCulture));
+        if (!string.IsNullOrEmpty(row.Label))
+        {
+            // Phrase taken verbatim from the message — already correctly
+            // singular/plural and in whatever language SQL Server emitted.
+            sb.Append(' ').Append(row.Label);
+        }
+        else
+        {
+            // Fallback for rows constructed without a parsed message line.
+            sb.Append(" row").Append(row.Count == 1 ? string.Empty : "s").Append(" affected");
+        }
+        sb.AppendLine();
         sb.AppendLine();
     }
 
@@ -136,12 +147,11 @@ public static class TextReportBuilder
         sb.AppendLine();
     }
 
-    private static void AppendCompletion(StringBuilder sb, DateTimeOffset timestamp)
+    private static void AppendCompletion(StringBuilder sb, CompletionTimeRow row, bool convertToLocalTime)
     {
-        var local = timestamp.ToLocalTime();
-        var pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern + " HH:mm:ss.fffffff zzz";
-        var formatted = local.ToString(pattern, CultureInfo.CurrentCulture);
-        sb.Append("Completion time: ").Append(formatted).AppendLine();
+        // CompletionTimeFormatter echoes the label verbatim and formats the date with the
+        // SSMS UI display language; convertToLocalTime honours the WPF "Convert Time" option.
+        sb.AppendLine(CompletionTimeFormatter.Format(row, convertToLocalTime));
         sb.AppendLine();
     }
 

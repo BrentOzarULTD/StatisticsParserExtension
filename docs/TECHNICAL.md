@@ -132,7 +132,7 @@ All result row types implement `IResultRow` (exposing `RowType RowType`):
 | `RowsAffectedRow` | `RowsAffectedInfo` | "N rows affected" line |
 | `ErrorRow` | `ErrorInfo` | SQL Server error message |
 | `InfoRow` | `TextInfo` | Unrecognized / passthrough text |
-| `CompletionTimeRow` | `CompletionTimeInfo` | Completion timestamp |
+| `CompletionTimeRow` | `CompletionTimeInfo` | Completion timestamp + the label found before it (`Label`) |
 
 IO rows are grouped into `IoGroup` objects (one per consecutive block of table lines):
 
@@ -189,9 +189,8 @@ Parser-relevant fields:
 | `CpuTime` | `string` | `"CPU time = "` | Substring in time data line (note trailing space) |
 | `ElapsedTime` | `string` | `"elapsed time = "` | Substring in time data line |
 | `Milliseconds` | `string` | `"ms"` | Unit token after numeric values |
-| `RowsAffected` | `IReadOnlyList<string>` | `["row(s) affected", "row affected", "rows affected"]` | Any substring match indicates a rows-affected line |
-| `ErrorMsg` | `string` | `"Msg"` | First-3-chars match of error lines (Italian: `"Mes"`) |
-| `CompletionTimeLabel` | `string` | `"Completion time: "` | Line prefix; same in all three languages (trailing space) |
+| `RowsAffected` | `IReadOnlyList<string>` | `["row(s) affected", "row affected", "rows affected"]` | Per-language rows-affected phrases. Used by `Detect` for scoring; row-type detection matches the union of every language's phrases (see *Client-emitted lines* below) |
+| `ErrorMsg` | `IReadOnlyList<string>` | `["Msg"]` | Per-language error-line prefixes; a line starting with any entry is an error row. Italian is `["Mes", "Messaggio", "Msg"]`. Row-type detection matches the union of every language's prefixes (see *Client-emitted lines* below) |
 | `Scan` | `IReadOnlyList<string>` | `["scan count"]` | Column-name variants for `IoColumn.Scan` |
 | `Logical` | `IReadOnlyList<string>` | `["logical reads"]` | `IoColumn.Logical` |
 | `Physical` | `IReadOnlyList<string>` | `["physical reads"]` | `IoColumn.Physical` |
@@ -210,11 +209,22 @@ Non-English equivalents (Spanish `Tabla`, Italian `Tabella`, etc.) are sourced v
 
 **Method**: `IoColumn DetermineIoColumn(string columnText)` matches `columnText.Trim()` case-insensitively against each column-variant list and returns the matching `IoColumn` enum value, or `IoColumn.NotFound` if no list contains the input. Mirrors the JS `getIOColumnEnum` pattern.
 
-**Deferred** (tracked in [TODO.md](TODO.md)):
+**Client-emitted lines**: SSMS — not the SQL Server engine — formats the rows-affected line, the error header (`Msg NNN, …`), and the completion-time line, in the SSMS UI language. That language is independent of the session language `Detect` infers from the STATISTICS output (`SET LANGUAGE` changes only the latter). So `Parser` recognizes these three line types against language-independent sets rather than the detected `ParserLanguage`: `RowsAffectedPhrases` and `ErrorMarkers` (the union of every language's `RowsAffected` / `ErrorMsg`), and a fixed `CompletionTimeLabels` list — `"Completion time: "`, `"Hora de finalización: "`, `"Ora di completamento: "`. The matched completion label is stored verbatim on `CompletionTimeRow.Label` so the renderer echoes it back unchanged.
 
-- Language **selection / auto-detect** — `ParseData` accepts a `ParserLanguage` but the SSMS extension always passes `English`. Adding either auto-detect from input markers or a Tools > Options page is future work.
-- **Locale-specific number formats** — Spanish and Italian SQL Server output may emit numbers using `.` thousand separator and `,` decimal separator (per the upstream `numberformat` block). The current parser assumes invariant integers.
-- **UI display string localization** — the Stats Parser tool window renders English column headers (`"Logical Reads"`, `"Totals:"`, `"rows affected"`, etc.) regardless of the parsed input language. Header fields from the upstream JSON (`headerscan`, `headerlogical`, `totals`, `headerrowsaffected`, etc.) are intentionally **not** part of `ParserLanguage` at this stage.
+Display fields (used by the rendering layer, not the parser):
+
+| C# property | Type | Purpose |
+|---|---|---|
+| `NumberFormat` | `NumberSeparators` | Locale grouping/decimal separators from the upstream `numberformat` block — English `(",", ".")`, Spanish/Italian `(".", ",")`. The parser never uses these (SQL Server emits culture-invariant integers); the VSIX formats displayed numbers with them. |
+| `Header*` (16 properties) | `string` | Localized column headers for the tool-window grids, from upstream `header*` keys. English values are byte-identical to the strings the VSIX previously hardcoded; embedded `\n` marks column-header line breaks. |
+| `CpuLabel` / `ElapsedLabel` / `TotalLabel` / `TotalsLabel` | `string` | Localized time-grid and section labels. |
+| `CompileSectionLabel` / `ExecutionSectionLabel` | `string` | Localized time-section labels (the `compiletime`/`executiontime` headers without trailing colon). |
+
+**Detection**: `static ParserLanguage Detect(string text)` scores each language by counting unambiguous markers in the text (IO-line table prefix, the CPU-time fragment, the execution/compile-time headers, rows-affected phrases) and returns the strictly-highest scorer; falls back to `English` on null/empty input, no markers, or a tie.
+
+`Parser.ParseData` records the language it used on `ParseResult.Language`, so the rendering layer can drive localized headers/labels and number formatting from the parsed result.
+
+**VSIX wiring**: the extension's `statisticsParser.language` Unified Setting (`Auto` / `English` / `Spanish` / `Italian`, default `Auto`) is resolved by `StatisticsParserOptions.ResolveLanguage(text)` — a fixed choice maps to the matching singleton; `Auto` calls `Detect`. All three VSIX parse call sites use this instead of a hardcoded `English`.
 
 #### Algorithm
 
@@ -233,9 +243,9 @@ Non-English equivalents (Spanish `Tabla`, Italian `Tabella`, etc.) are sourced v
 | Line starts with `lang.Table` | `IO` |
 | Line equals `lang.ExecutionTime` | `ExecutionTime` |
 | Line equals `lang.CompileTime` | `CompileTime` |
-| Line contains any `lang.RowsAffected` string | `RowsAffected` |
-| Line starts with `lang.ErrorMsg` (3 chars) | `Error` |
-| Line starts with `lang.CompletionTimeLabel` | `CompletionTime` |
+| Line contains any `RowsAffectedPhrases` string (all languages) | `RowsAffected` |
+| Line starts with any `ErrorMarkers` prefix (all languages) | `Error` |
+| Line starts with any `CompletionTimeLabels` entry | `CompletionTime` |
 | Otherwise | `None` |
 
 **IO block handling**: IO rows form groups by consecutive occurrence. When a non-IO row follows one or more IO rows, the current group is finalized: per-group totals are computed, `% Logical Reads` (to 3 decimal places) is calculated for each row, and `IoColumn.PercentRead` is appended to the column list. The `IoGroup` is already in `Data`; only its properties are filled in at close time.
@@ -273,7 +283,7 @@ The WPF `StatisticsParserControl` ([Controls/StatisticsParserControl.xaml](../so
 - **IO Statistics table**: WPF `DataGrid` — one row per table, plus a pinned Total row at the bottom. Only columns present in `IoGroup.Columns` are shown.
 - **Execution time table**: WPF `DataGrid` with CPU and Elapsed columns; values formatted as `hh:mm:ss.ms`. Rows with `TimeRow.Summary = true` are not rendered as additive entries.
 - **Error messages**: Highlighted text.
-- **Completion time**: Plain text label, timestamp formatted in the local culture.
+- **Completion time**: Plain text label, with the date formatted in the SSMS UI display language (`CurrentUICulture`, not the Windows regional-format `CurrentCulture`). The label is echoed verbatim from the message.
 - **Totals section** (after all statements): Grand IO total `DataGrid` and grand time total `DataGrid`.
 
 The WPF control should respect the active SSMS color theme by binding to VS resource keys (Phase 10). Theming flow across the `ElementHost` boundary is preserved by ambient property inheritance.

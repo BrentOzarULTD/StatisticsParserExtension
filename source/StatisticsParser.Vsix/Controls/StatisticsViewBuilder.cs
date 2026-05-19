@@ -11,39 +11,52 @@ using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using StatisticsParser.Core.Formatting;
 using StatisticsParser.Core.Models;
+using StatisticsParser.Core.Parsing;
 using StatisticsParser.Vsix.Options;
 
 namespace StatisticsParser.Vsix.Controls
 {
     // Builds the WPF surface for a single ParseResult: per-statement IO + Time DataGrids,
     // grand totals, error/info/completion lines. All styling routes through theme keys defined
-    // in StatisticsParserControl.xaml resources.
+    // in StatisticsParserControl.xaml resources. Column headers, section labels and number
+    // formatting follow the ParserLanguage the input was parsed in (ParseResult.Language).
     internal static class StatisticsViewBuilder
     {
-        private const string CompileLabel = "SQL Server parse and compile time";
-        private const string ExecutionLabel = "SQL Server Execution Times";
-        private const string TotalLabel = "Total";
-
         // Header text + IoRowDisplay property path + optional sort path (for the percent column,
-        // we display a formatted string but want to sort by the underlying double).
-        private static readonly IReadOnlyDictionary<IoColumn, (string Header, string Path, string SortPath)> ColumnSpec
-            = new Dictionary<IoColumn, (string, string, string)>
+        // we display a formatted string but want to sort by the underlying double). Headers come
+        // from the parsed language; the property/sort paths are language-independent.
+        private static IReadOnlyDictionary<IoColumn, (string Header, string Path, string SortPath)> BuildColumnSpec(ParserLanguage lang)
+            => new Dictionary<IoColumn, (string, string, string)>
             {
-                { IoColumn.Scan,                   ("Scan Count",                          nameof(IoRowDisplay.Scan),                  null) },
-                { IoColumn.Logical,                ("Logical Reads",                       nameof(IoRowDisplay.Logical),               null) },
-                { IoColumn.Physical,               ("Physical Reads",                      nameof(IoRowDisplay.Physical),              null) },
-                { IoColumn.PageServer,             ("Page Server Reads",                  nameof(IoRowDisplay.PageServer),            null) },
-                { IoColumn.ReadAhead,              ("Read-Ahead Reads",                   nameof(IoRowDisplay.ReadAhead),             null) },
-                { IoColumn.PageServerReadAhead,    ("Page Server\nRead-Ahead Reads",       nameof(IoRowDisplay.PageServerReadAhead),   null) },
-                { IoColumn.LobLogical,             ("LOB \nLogical Reads",                  nameof(IoRowDisplay.LobLogical),            null) },
-                { IoColumn.LobPhysical,            ("LOB \nPhysical Reads",                 nameof(IoRowDisplay.LobPhysical),           null) },
-                { IoColumn.LobPageServer,          ("LOB \nPage Server Reads",              nameof(IoRowDisplay.LobPageServer),         null) },
-                { IoColumn.LobReadAhead,           ("LOB \nRead-Ahead Reads",               nameof(IoRowDisplay.LobReadAhead),          null) },
-                { IoColumn.LobPageServerReadAhead, ("LOB Page Server\nRead-Ahead Reads",   nameof(IoRowDisplay.LobPageServerReadAhead),null) },
-                { IoColumn.SegmentReads,           ("Segment Reads",                       nameof(IoRowDisplay.SegmentReads),          null) },
-                { IoColumn.SegmentSkipped,         ("Segment Skipped",                     nameof(IoRowDisplay.SegmentSkipped),        null) },
-                { IoColumn.PercentRead,            ("% Logical Reads\nof Total Reads",     nameof(IoRowDisplay.PercentReadFormatted), nameof(IoRowDisplay.PercentRead)) },
+                { IoColumn.Scan,                   (lang.HeaderScan,                   nameof(IoRowDisplay.Scan),                   null) },
+                { IoColumn.Logical,                (lang.HeaderLogical,                nameof(IoRowDisplay.Logical),                null) },
+                { IoColumn.Physical,               (lang.HeaderPhysical,               nameof(IoRowDisplay.Physical),               null) },
+                { IoColumn.PageServer,             (lang.HeaderPageServer,             nameof(IoRowDisplay.PageServer),             null) },
+                { IoColumn.ReadAhead,              (lang.HeaderReadAhead,              nameof(IoRowDisplay.ReadAhead),              null) },
+                { IoColumn.PageServerReadAhead,    (lang.HeaderPageServerReadAhead,    nameof(IoRowDisplay.PageServerReadAhead),    null) },
+                { IoColumn.LobLogical,             (lang.HeaderLobLogical,             nameof(IoRowDisplay.LobLogical),             null) },
+                { IoColumn.LobPhysical,            (lang.HeaderLobPhysical,            nameof(IoRowDisplay.LobPhysical),            null) },
+                { IoColumn.LobPageServer,          (lang.HeaderLobPageServer,          nameof(IoRowDisplay.LobPageServer),          null) },
+                { IoColumn.LobReadAhead,           (lang.HeaderLobReadAhead,           nameof(IoRowDisplay.LobReadAhead),           null) },
+                { IoColumn.LobPageServerReadAhead, (lang.HeaderLobPageServerReadAhead, nameof(IoRowDisplay.LobPageServerReadAhead), null) },
+                { IoColumn.SegmentReads,           (lang.HeaderSegmentReads,           nameof(IoRowDisplay.SegmentReads),           null) },
+                { IoColumn.SegmentSkipped,         (lang.HeaderSegmentSkipped,         nameof(IoRowDisplay.SegmentSkipped),         null) },
+                { IoColumn.PercentRead,            (lang.HeaderPercentRead,            nameof(IoRowDisplay.PercentReadFormatted),   nameof(IoRowDisplay.PercentRead)) },
             };
+
+        // Builds a NumberFormatInfo whose grouping/decimal separators follow the parsed language
+        // (English "1,234.5" vs. Spanish/Italian "1.234,5"). Cloned from the invariant culture so
+        // group sizes and other fields are stable regardless of the SSMS UI locale.
+        private static NumberFormatInfo NumberFormatFor(ParserLanguage lang)
+        {
+            var nfi = (NumberFormatInfo)CultureInfo.InvariantCulture.NumberFormat.Clone();
+            nfi.NumberGroupSeparator = lang.NumberFormat.ThousandSeparator;
+            nfi.NumberDecimalSeparator = lang.NumberFormat.DecimalSeparator;
+            return nfi;
+        }
+
+        private static string FormatPercent(double value, NumberFormatInfo nfi)
+            => value.ToString("F3", nfi) + "%";
 
         public static FrameworkElement BuildEmptyState()
         {
@@ -94,11 +107,16 @@ namespace StatisticsParser.Vsix.Controls
             };
         }
 
-        public static FrameworkElement BuildRowsAffected(int count)
+        public static FrameworkElement BuildRowsAffected(RowsAffectedRow row, ParserLanguage lang)
         {
+            var text = row.Count.ToString("N0", NumberFormatFor(lang));
+            if (!string.IsNullOrEmpty(row.Label))
+                text += " " + row.Label;
             return new TextBox
             {
-                Text = count.ToString("N0", CultureInfo.CurrentCulture) + " row" + (count == 1 ? string.Empty : "s") + " affected",
+                // Suffix is taken verbatim from the message ("rows affected",
+                // "filas afectadas", …) so it matches the actual SQL Server output.
+                Text = text,
                 // Bold rather than SemiBold: in Segoe UI at this size the SemiBold comma renders
                 // with a stubby tail that reads as truncated next to the Bold comma in Total rows.
                 FontWeight = FontWeights.Bold,
@@ -140,52 +158,57 @@ namespace StatisticsParser.Vsix.Controls
             };
         }
 
-        public static FrameworkElement BuildCompletion(DateTimeOffset timestamp)
+        public static FrameworkElement BuildCompletion(CompletionTimeRow row)
         {
-            // Locale-aware date with the time kept at tick precision (HH:mm:ss.fffffff) plus the
-            // UTC offset. Example en-US: "5/27/2025 10:32:37.8122685 -04:00".
-            var dt = StatisticsParserOptions.ConvertCompletionTimeToLocalTime
-                ? timestamp.ToLocalTime()
-                : timestamp;
-            var pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern + " HH:mm:ss.fffffff zzz";
-            var formatted = dt.ToString(pattern, CultureInfo.CurrentCulture);
+            // The completion-time line is client-side text, so CompletionTimeFormatter formats
+            // the date with the SSMS UI display language (CurrentUICulture) — keeping the tick
+            // precision (HH:mm:ss.fffffff) and the UTC offset — and echoes the label verbatim
+            // from the message. ConvertCompletionTimeToLocalTime picks the original offset vs.
+            // local time. Example it-IT: "Ora di completamento: 19/05/2026 14:18:00.0765943 -04:00".
             return new TextBox
             {
-                Text = "Completion time: " + formatted,
+                Text = CompletionTimeFormatter.Format(
+                    row, StatisticsParserOptions.ConvertCompletionTimeToLocalTime),
                 Margin = new Thickness(0, 4, 0, 4),
             };
         }
 
-        public static FrameworkElement BuildIoSection(IoGroup g)
+        public static FrameworkElement BuildIoSection(IoGroup g, ParserLanguage lang)
         {
+            var nfi = NumberFormatFor(lang);
             var displayRows = g.Data
-                .Select((r, i) => IoRowDisplay.FromRow(r, i + 1))
+                .Select((r, i) => IoRowDisplay.FromRow(r, i + 1, nfi))
                 .ToList();
-            var totalRow = IoRowDisplay.FromTotal(g.Total);
+            var totalRow = IoRowDisplay.FromTotal(g.Total, nfi, lang);
             // Per FUNCTIONAL.md, the Total row's RowNum cell and PercentRead cell are blank.
             totalRow.RowNumDisplay = string.Empty;
             totalRow.PercentReadFormatted = string.Empty;
 
-            return BuildIoTable(g.Columns, displayRows, totalRow, includeRowNum: true);
+            return BuildIoTable(g.Columns, displayRows, totalRow, includeRowNum: true, lang);
         }
 
-        public static FrameworkElement BuildGrandIoSection(IoGrandTotal grand)
+        public static FrameworkElement BuildGrandIoSection(IoGrandTotal grand, ParserLanguage lang)
         {
+            var nfi = NumberFormatFor(lang);
             var displayRows = grand.Data
-                .Select(r => IoRowDisplay.FromTotal(r))
+                .Select(r => IoRowDisplay.FromTotal(r, nfi, lang))
                 .ToList();
-            var totalRow = IoRowDisplay.FromTotal(grand.Total);
+            var totalRow = IoRowDisplay.FromTotal(grand.Total, nfi, lang);
             totalRow.PercentReadFormatted = string.Empty;
 
-            return BuildIoTable(grand.Columns, displayRows, totalRow, includeRowNum: false);
+            return BuildIoTable(grand.Columns, displayRows, totalRow, includeRowNum: false, lang);
         }
 
         private static FrameworkElement BuildIoTable(
             IList<IoColumn> columns,
             IList<IoRowDisplay> dataRows,
             IoRowDisplay totalRow,
-            bool includeRowNum)
+            bool includeRowNum,
+            ParserLanguage lang)
         {
+            var columnSpec = BuildColumnSpec(lang);
+            var intConverter = new IntegerThousandsConverter(NumberFormatFor(lang));
+
             var dataGrid = new DataGrid
             {
                 CanUserSortColumns = true,
@@ -194,7 +217,7 @@ namespace StatisticsParser.Vsix.Controls
                 Margin = new Thickness(0, 4, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
-            AddIoColumns(dataGrid, columns, includeRowNum, hideRowNumHeader: false);
+            AddIoColumns(dataGrid, columns, includeRowNum, hideRowNumHeader: false, lang, columnSpec, intConverter);
             ApplyRowBanding(dataGrid);
 
             var totalGrid = new DataGrid
@@ -208,7 +231,7 @@ namespace StatisticsParser.Vsix.Controls
                 HorizontalAlignment = HorizontalAlignment.Left,
                 FontWeight = FontWeights.Bold,
             };
-            AddIoColumns(totalGrid, columns, includeRowNum, hideRowNumHeader: true);
+            AddIoColumns(totalGrid, columns, includeRowNum, hideRowNumHeader: true, lang, columnSpec, intConverter);
             // No banding on the Total grid — its single row stays the plain tool-window background.
 
             SyncColumnWidths(dataGrid, totalGrid);
@@ -219,13 +242,20 @@ namespace StatisticsParser.Vsix.Controls
             return panel;
         }
 
-        private static void AddIoColumns(DataGrid grid, IList<IoColumn> columns, bool includeRowNum, bool hideRowNumHeader)
+        private static void AddIoColumns(
+            DataGrid grid,
+            IList<IoColumn> columns,
+            bool includeRowNum,
+            bool hideRowNumHeader,
+            ParserLanguage lang,
+            IReadOnlyDictionary<IoColumn, (string Header, string Path, string SortPath)> columnSpec,
+            IntegerThousandsConverter intConverter)
         {
             if (includeRowNum)
             {
                 grid.Columns.Add(new DataGridTextColumn
                 {
-                    Header = hideRowNumHeader ? string.Empty : "Row Num",
+                    Header = hideRowNumHeader ? string.Empty : lang.HeaderRowNum,
                     Binding = new Binding(nameof(IoRowDisplay.RowNumDisplay)),
                     SortMemberPath = nameof(IoRowDisplay.RowNum),
                     ElementStyle = RightAlignedTextStyle,
@@ -235,7 +265,7 @@ namespace StatisticsParser.Vsix.Controls
 
             grid.Columns.Add(new DataGridTextColumn
             {
-                Header = "Table",
+                Header = lang.HeaderTable,
                 Binding = new Binding(nameof(IoRowDisplay.TableName)),
                 SortMemberPath = nameof(IoRowDisplay.TableName),
                 ElementStyle = TableNameElementStyle,
@@ -246,18 +276,18 @@ namespace StatisticsParser.Vsix.Controls
             foreach (var col in columns)
             {
                 if (col == IoColumn.Table || col == IoColumn.PercentRead) continue;
-                if (!ColumnSpec.TryGetValue(col, out var spec)) continue;
+                if (!columnSpec.TryGetValue(col, out var spec)) continue;
                 grid.Columns.Add(new DataGridTextColumn
                 {
                     Header = spec.Header,
-                    Binding = new Binding(spec.Path) { Converter = IntegerThousandsConverter.Instance },
+                    Binding = new Binding(spec.Path) { Converter = intConverter },
                     ElementStyle = RightAlignedTextStyle,
                     HeaderStyle = RightAlignedHeaderStyle,
                 });
             }
             if (columns.Contains(IoColumn.PercentRead))
             {
-                var spec = ColumnSpec[IoColumn.PercentRead];
+                var spec = columnSpec[IoColumn.PercentRead];
                 grid.Columns.Add(new DataGridTextColumn
                 {
                     Header = spec.Header,
@@ -352,39 +382,39 @@ namespace StatisticsParser.Vsix.Controls
             source.LayoutUpdated += handler;
         }
 
-        public static FrameworkElement BuildTimeSection(IList<TimeRow> rows)
+        public static FrameworkElement BuildTimeSection(IList<TimeRow> rows, ParserLanguage lang)
         {
             var displayRows = rows
                 .Select(r => new TimeRowDisplay
                 {
-                    Label = r.RowType == RowType.CompileTime ? CompileLabel : ExecutionLabel,
+                    Label = r.RowType == RowType.CompileTime ? lang.CompileSectionLabel : lang.ExecutionSectionLabel,
                     Cpu = TimeFormatter.FormatMs(r.CpuMs),
                     Elapsed = TimeFormatter.FormatMs(r.ElapsedMs),
                 })
                 .ToList();
-            return BuildTimeGrid(displayRows);
+            return BuildTimeGrid(displayRows, lang);
         }
 
-        public static FrameworkElement BuildGrandTimeSection(TimeTotal compile, TimeTotal execution)
+        public static FrameworkElement BuildGrandTimeSection(TimeTotal compile, TimeTotal execution, ParserLanguage lang)
         {
             var dataRows = new List<TimeRowDisplay>
             {
                 new TimeRowDisplay
                 {
-                    Label = CompileLabel,
+                    Label = lang.CompileSectionLabel,
                     Cpu = TimeFormatter.FormatMs(compile.CpuMs),
                     Elapsed = TimeFormatter.FormatMs(compile.ElapsedMs),
                 },
                 new TimeRowDisplay
                 {
-                    Label = ExecutionLabel,
+                    Label = lang.ExecutionSectionLabel,
                     Cpu = TimeFormatter.FormatMs(execution.CpuMs),
                     Elapsed = TimeFormatter.FormatMs(execution.ElapsedMs),
                 },
             };
             var totalRow = new TimeRowDisplay
             {
-                Label = TotalLabel,
+                Label = lang.TotalLabel,
                 Cpu = TimeFormatter.FormatMs(compile.CpuMs + execution.CpuMs),
                 Elapsed = TimeFormatter.FormatMs(compile.ElapsedMs + execution.ElapsedMs),
             };
@@ -397,7 +427,7 @@ namespace StatisticsParser.Vsix.Controls
                 Margin = new Thickness(0, 4, 0, 0),
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
-            AddTimeColumns(dataGrid);
+            AddTimeColumns(dataGrid, lang);
             ApplyRowBanding(dataGrid);
 
             var totalGrid = new DataGrid
@@ -411,7 +441,7 @@ namespace StatisticsParser.Vsix.Controls
                 HorizontalAlignment = HorizontalAlignment.Left,
                 FontWeight = FontWeights.Bold,
             };
-            AddTimeColumns(totalGrid);
+            AddTimeColumns(totalGrid, lang);
             // No banding on the Total grid — its single row stays the plain tool-window background.
 
             SyncColumnWidths(dataGrid, totalGrid);
@@ -422,7 +452,7 @@ namespace StatisticsParser.Vsix.Controls
             return panel;
         }
 
-        private static FrameworkElement BuildTimeGrid(IList<TimeRowDisplay> rows)
+        private static FrameworkElement BuildTimeGrid(IList<TimeRowDisplay> rows, ParserLanguage lang)
         {
             var grid = new DataGrid
             {
@@ -432,7 +462,7 @@ namespace StatisticsParser.Vsix.Controls
                 Margin = new Thickness(0, 4, 0, 8),
                 HorizontalAlignment = HorizontalAlignment.Left,
             };
-            AddTimeColumns(grid);
+            AddTimeColumns(grid, lang);
             ApplyRowBanding(grid);
             return grid;
         }
@@ -486,7 +516,7 @@ namespace StatisticsParser.Vsix.Controls
             }
         }
 
-        private static void AddTimeColumns(DataGrid grid)
+        private static void AddTimeColumns(DataGrid grid, ParserLanguage lang)
         {
             grid.Columns.Add(new DataGridTextColumn
             {
@@ -495,12 +525,12 @@ namespace StatisticsParser.Vsix.Controls
             });
             grid.Columns.Add(new DataGridTextColumn
             {
-                Header = "CPU",
+                Header = lang.CpuLabel,
                 Binding = new Binding(nameof(TimeRowDisplay.Cpu)),
             });
             grid.Columns.Add(new DataGridTextColumn
             {
-                Header = "Elapsed",
+                Header = lang.ElapsedLabel,
                 Binding = new Binding(nameof(TimeRowDisplay.Elapsed)),
             });
         }
@@ -553,13 +583,13 @@ namespace StatisticsParser.Vsix.Controls
                 }
             }
 
-            public static IoRowDisplay FromRow(IoRow r, int rowNum)
+            public static IoRowDisplay FromRow(IoRow r, int rowNum, NumberFormatInfo nfi)
             {
                 var (display, full) = FormatTableName(r.TableName);
                 return new IoRowDisplay
                 {
                     RowNum = rowNum,
-                    RowNumDisplay = rowNum.ToString("N0", CultureInfo.CurrentCulture),
+                    RowNumDisplay = rowNum.ToString("N0", nfi),
                     TableName = display,
                     TableNameFull = full,
                     Scan = r.Scan,
@@ -576,13 +606,13 @@ namespace StatisticsParser.Vsix.Controls
                     SegmentReads = r.SegmentReads,
                     SegmentSkipped = r.SegmentSkipped,
                     PercentRead = r.PercentRead,
-                    PercentReadFormatted = PercentFormatter.FormatPercent(r.PercentRead),
+                    PercentReadFormatted = FormatPercent(r.PercentRead, nfi),
                 };
             }
 
-            public static IoRowDisplay FromTotal(IoGroupTotal t)
+            public static IoRowDisplay FromTotal(IoGroupTotal t, NumberFormatInfo nfi, ParserLanguage lang)
             {
-                var rawName = string.IsNullOrEmpty(t.TableName) ? TotalLabel : t.TableName;
+                var rawName = string.IsNullOrEmpty(t.TableName) ? lang.TotalLabel : t.TableName;
                 var (display, full) = FormatTableName(rawName);
                 return new IoRowDisplay
                 {
@@ -604,7 +634,7 @@ namespace StatisticsParser.Vsix.Controls
                     SegmentReads = t.SegmentReads,
                     SegmentSkipped = t.SegmentSkipped,
                     PercentRead = t.PercentRead,
-                    PercentReadFormatted = PercentFormatter.FormatPercent(t.PercentRead),
+                    PercentReadFormatted = FormatPercent(t.PercentRead, nfi),
                 };
             }
         }
@@ -617,14 +647,16 @@ namespace StatisticsParser.Vsix.Controls
         }
 
         // WPF Binding.StringFormat resolves against ConverterCulture, which falls back to en-US
-        // when unset — not CultureInfo.CurrentCulture. This converter formats with the user's
-        // current locale's group separator.
+        // when unset — not the parsed language. This converter formats with the NumberFormatInfo
+        // of the language the input was parsed in (English "1,234" vs. Spanish/Italian "1.234").
         private sealed class IntegerThousandsConverter : IValueConverter
         {
-            public static readonly IntegerThousandsConverter Instance = new IntegerThousandsConverter();
+            private readonly NumberFormatInfo _nfi;
+
+            public IntegerThousandsConverter(NumberFormatInfo nfi) => _nfi = nfi;
 
             public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-                => value is int i ? i.ToString("N0", CultureInfo.CurrentCulture) : value?.ToString();
+                => value is int i ? i.ToString("N0", _nfi) : value?.ToString();
 
             public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
                 => throw new NotSupportedException();

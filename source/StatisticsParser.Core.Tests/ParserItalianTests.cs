@@ -37,7 +37,9 @@ public class ParserItalianTests
         " tempo di CPU = 657 ms, tempo trascorso = 944 ms.\n" +
         "\n" +
         "Messaggio 207, livello 16, stato 1, riga 1\n" +
-        "Il nome di colonna 'test' non è valido.\n";
+        "Il nome di colonna 'test' non è valido.\n" +
+        "\n" +
+        "Ora di completamento: 2026-05-19T13:34:31.9931250-04:00\n";
 
     [Fact]
     public void ParseData_ItalianSample_ProducesOneIoGroupWithTwentyRows()
@@ -111,6 +113,7 @@ public class ParserItalianTests
 
         var rowsAffected = Assert.Single(result.Data.OfType<RowsAffectedRow>());
         Assert.Equal(25499, rowsAffected.Count);
+        Assert.Equal("righe interessate", rowsAffected.Label);
 
         var compile = Assert.Single(result.Data.OfType<TimeRow>(), r => r.RowType == RowType.CompileTime);
         Assert.Equal(0, compile.CpuMs);
@@ -127,21 +130,38 @@ public class ParserItalianTests
         Assert.Equal(944, result.Total.ExecutionTotal.ElapsedMs);
     }
 
-    // The Italian "Messaggio" line is misclassified as InfoRow because the parser
-    // requires the character after lang.ErrorMsg ("Mes") to be a space or end-of-line,
-    // and "Messaggio"[3] is 's'. This test pins that current behavior; if the parser
-    // is later updated to recognize the full Italian "Messaggio" token, update this
-    // test to expect ErrorRow instead.
+    // Italian error lines begin with the full word "Messaggio" (ErrorMsg = "Messaggio"),
+    // so the "Messaggio NNN, ..." header and its following detail line are both captured
+    // as ErrorRows, matching English/Spanish "Msg" handling.
     [Fact]
-    public void ParseData_ItalianSample_MessaggioErrorIsCurrentlyInfoRow()
+    public void ParseData_ItalianSample_MessaggioErrorIsCaptured()
     {
         var result = Parser.ParseData(ItalianLargeBatchSample, ParserLanguage.Italian);
 
-        Assert.Empty(result.Data.OfType<ErrorRow>());
+        var errors = result.Data.OfType<ErrorRow>().Select(r => r.Text).ToList();
+        Assert.Equal(2, errors.Count);
+        Assert.Equal("Messaggio 207, livello 16, stato 1, riga 1", errors[0]);
+        Assert.Equal("Il nome di colonna 'test' non è valido.", errors[1]);
 
         var info = result.Data.OfType<InfoRow>().Select(r => r.Text).ToList();
-        Assert.Contains("Messaggio 207, livello 16, stato 1, riga 1", info);
-        Assert.Contains("Il nome di colonna 'test' non è valido.", info);
+        Assert.DoesNotContain("Messaggio 207, livello 16, stato 1, riga 1", info);
+    }
+
+    // The completion-time line is emitted by SSMS in its UI language ("Ora di completamento: ");
+    // it must be recognized and the localized label echoed back on the row.
+    [Fact]
+    public void ParseData_ItalianSample_CompletionTimeIsParsed()
+    {
+        var result = Parser.ParseData(ItalianLargeBatchSample, ParserLanguage.Italian);
+
+        var completion = Assert.Single(result.Data.OfType<CompletionTimeRow>());
+        var expected = System.DateTimeOffset.Parse(
+            "2026-05-19T13:34:31.9931250-04:00",
+            System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal);
+        Assert.Equal(expected, completion.Timestamp);
+        Assert.Equal("Ora di completamento: ", completion.Label);
+        Assert.Empty(result.Data.OfType<InfoRow>());
     }
 
     [Fact]

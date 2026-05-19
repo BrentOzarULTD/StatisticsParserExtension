@@ -1,9 +1,18 @@
 using System;
 using System.ComponentModel;
 using Microsoft.VisualStudio.Utilities.UnifiedSettings;
+using StatisticsParser.Core.Parsing;
 
 namespace StatisticsParser.Vsix.Options
 {
+    public enum LanguageOption
+    {
+        Auto = 0,
+        English = 1,
+        Spanish = 2,
+        Italian = 3,
+    }
+
     public enum TempTableNameMode
     {
         [Description("Do not change names")]
@@ -32,6 +41,7 @@ namespace StatisticsParser.Vsix.Options
     // migration block).
     public static class StatisticsParserOptions
     {
+        public const string LanguageMoniker = "statisticsParser.language";
         public const string ConvertCompletionTimeToLocalTimeMoniker = "statisticsParser.convertCompletionTimeToLocalTime";
         public const string TempTableNamesMoniker = "statisticsParser.tempTableNamesMode";
         public const string FontSizeMoniker = "statisticsParser.fontSize";
@@ -40,6 +50,7 @@ namespace StatisticsParser.Vsix.Options
 
         // Initial values match registration.json defaults so reads before the first Refresh()
         // (e.g. a render that races package init) still produce sensible output.
+        public static LanguageOption Language = LanguageOption.Auto;
         public static bool ConvertCompletionTimeToLocalTime;
         public static TempTableNameMode TempTableNames = TempTableNameMode.QueryName;
         public static FontSizeOption FontSize = FontSizeOption.Normal;
@@ -60,8 +71,29 @@ namespace StatisticsParser.Vsix.Options
         // GetValueOrThrow returns the registration.json default when no user value is persisted,
         // and only throws on schema mismatch / unregistered moniker — both of which are bugs in
         // this code, not runtime conditions.
+        // Resolves the ParserLanguage to parse a given Messages text with: a fixed user choice
+        // when set, otherwise auto-detection from the text itself.
+        public static ParserLanguage ResolveLanguage(string text)
+        {
+            switch (Language)
+            {
+                case LanguageOption.English: return ParserLanguage.English;
+                case LanguageOption.Spanish: return ParserLanguage.Spanish;
+                case LanguageOption.Italian: return ParserLanguage.Italian;
+                case LanguageOption.Auto:
+                default: return ParserLanguage.Detect(text);
+            }
+        }
+
         public static void Refresh(ISettingsReader reader)
         {
+            var rawLang = reader.GetValueOrThrow<string>(LanguageMoniker);
+            Language =
+                string.Equals(rawLang, "en", StringComparison.OrdinalIgnoreCase) ? LanguageOption.English :
+                string.Equals(rawLang, "es", StringComparison.OrdinalIgnoreCase) ? LanguageOption.Spanish :
+                string.Equals(rawLang, "it", StringComparison.OrdinalIgnoreCase) ? LanguageOption.Italian :
+                LanguageOption.Auto;
+
             ConvertCompletionTimeToLocalTime =
                 reader.GetValueOrThrow<bool>(ConvertCompletionTimeToLocalTimeMoniker);
 

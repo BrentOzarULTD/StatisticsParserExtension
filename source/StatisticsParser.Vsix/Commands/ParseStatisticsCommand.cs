@@ -43,7 +43,7 @@ namespace StatisticsParser.Vsix.Commands
             ParseResult parsed;
             try
             {
-                parsed = Parser.ParseData(result.Text, ParserLanguage.English, StatisticsParserOptions.SuppressZeroColumns);
+                parsed = Parser.ParseData(result.Text, StatisticsParserOptions.ResolveLanguage(result.Text), StatisticsParserOptions.SuppressZeroColumns);
             }
             catch (Exception ex)
             {
