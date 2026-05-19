@@ -39,7 +39,7 @@ public static class TextReportBuilder
             { IoColumn.PercentRead,            "% Logical Reads of Total Reads" },
         };
 
-    public static string Build(ParseResult? parsed)
+    public static string Build(ParseResult? parsed, bool convertCompletionTimeToLocalTime = false)
     {
         if (parsed == null || parsed.Data == null || parsed.Data.Count == 0)
             return string.Empty;
@@ -77,7 +77,7 @@ public static class TextReportBuilder
                     AppendBlock(sb, er.Text);
                     break;
                 case CompletionTimeRow ct:
-                    AppendCompletion(sb, ct);
+                    AppendCompletion(sb, ct, convertCompletionTimeToLocalTime);
                     break;
                 case InfoRow ir:
                     AppendBlock(sb, ir.Text);
@@ -147,15 +147,11 @@ public static class TextReportBuilder
         sb.AppendLine();
     }
 
-    private static void AppendCompletion(StringBuilder sb, CompletionTimeRow row)
+    private static void AppendCompletion(StringBuilder sb, CompletionTimeRow row, bool convertToLocalTime)
     {
-        var local = row.Timestamp.ToLocalTime();
-        var pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern + " HH:mm:ss.fffffff zzz";
-        var formatted = local.ToString(pattern, CultureInfo.CurrentCulture);
-        // Echo the label verbatim from the message (e.g. "Hora de finalización: "); fall back
-        // to the English label for rows constructed without a parsed message line.
-        var label = string.IsNullOrEmpty(row.Label) ? "Completion time: " : row.Label;
-        sb.Append(label).Append(formatted).AppendLine();
+        // CompletionTimeFormatter echoes the label verbatim and formats the date with the
+        // SSMS UI display language; convertToLocalTime honours the WPF "Convert Time" option.
+        sb.AppendLine(CompletionTimeFormatter.Format(row, convertToLocalTime));
         sb.AppendLine();
     }
 

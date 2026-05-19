@@ -283,7 +283,7 @@ The WPF `StatisticsParserControl` ([Controls/StatisticsParserControl.xaml](../so
 - **IO Statistics table**: WPF `DataGrid` — one row per table, plus a pinned Total row at the bottom. Only columns present in `IoGroup.Columns` are shown.
 - **Execution time table**: WPF `DataGrid` with CPU and Elapsed columns; values formatted as `hh:mm:ss.ms`. Rows with `TimeRow.Summary = true` are not rendered as additive entries.
 - **Error messages**: Highlighted text.
-- **Completion time**: Plain text label, timestamp formatted in the local culture.
+- **Completion time**: Plain text label, with the date formatted in the SSMS UI display language (`CurrentUICulture`, not the Windows regional-format `CurrentCulture`). The label is echoed verbatim from the message.
 - **Totals section** (after all statements): Grand IO total `DataGrid` and grand time total `DataGrid`.
 
 The WPF control should respect the active SSMS color theme by binding to VS resource keys (Phase 10). Theming flow across the `ElementHost` boundary is preserved by ambient property inheritance.

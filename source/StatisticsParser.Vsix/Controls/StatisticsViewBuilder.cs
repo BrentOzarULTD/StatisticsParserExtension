@@ -160,19 +160,15 @@ namespace StatisticsParser.Vsix.Controls
 
         public static FrameworkElement BuildCompletion(CompletionTimeRow row)
         {
-            // Locale-aware date with the time kept at tick precision (HH:mm:ss.fffffff) plus the
-            // UTC offset. Example en-US: "5/27/2025 10:32:37.8122685 -04:00". The date itself
-            // follows the SSMS UI locale (CurrentCulture); the leading label is echoed verbatim
-            // from the message, so it is in whatever language SSMS emitted it.
-            var dt = StatisticsParserOptions.ConvertCompletionTimeToLocalTime
-                ? row.Timestamp.ToLocalTime()
-                : row.Timestamp;
-            var pattern = CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern + " HH:mm:ss.fffffff zzz";
-            var formatted = dt.ToString(pattern, CultureInfo.CurrentCulture);
-            var label = string.IsNullOrEmpty(row.Label) ? "Completion time: " : row.Label;
+            // The completion-time line is client-side text, so CompletionTimeFormatter formats
+            // the date with the SSMS UI display language (CurrentUICulture) — keeping the tick
+            // precision (HH:mm:ss.fffffff) and the UTC offset — and echoes the label verbatim
+            // from the message. ConvertCompletionTimeToLocalTime picks the original offset vs.
+            // local time. Example it-IT: "Ora di completamento: 19/05/2026 14:18:00.0765943 -04:00".
             return new TextBox
             {
-                Text = label + formatted,
+                Text = CompletionTimeFormatter.Format(
+                    row, StatisticsParserOptions.ConvertCompletionTimeToLocalTime),
                 Margin = new Thickness(0, 4, 0, 4),
             };
         }

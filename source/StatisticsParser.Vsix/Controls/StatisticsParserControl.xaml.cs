@@ -240,7 +240,8 @@ namespace StatisticsParser.Vsix.Controls
 
         private void OnCopyAllExecuted(object sender, ExecutedRoutedEventArgs e)
         {
-            var text = TextReportBuilder.Build(_lastParsed);
+            var text = TextReportBuilder.Build(
+                _lastParsed, StatisticsParserOptions.ConvertCompletionTimeToLocalTime);
             if (string.IsNullOrEmpty(text)) return;
             try
             {

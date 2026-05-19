@@ -270,6 +270,28 @@ public class TextReportBuilderTests
         }
     }
 
+    [Fact]
+    public void Build_CompletionTime_HonoursConvertToLocalTimeFlag()
+    {
+        WithEnUs(() =>
+        {
+            var row = new CompletionTimeRow
+            {
+                Timestamp = new DateTimeOffset(2026, 5, 19, 14, 18, 0, TimeSpan.FromHours(-4)).AddTicks(765943),
+                Label = "Completion time: ",
+            };
+            var parsed = new ParseResult { Data = new List<IResultRow> { row } };
+
+            // Build must forward the flag to CompletionTimeFormatter rather than hardcoding it.
+            Assert.Contains(
+                CompletionTimeFormatter.Format(row, convertToLocalTime: false),
+                TextReportBuilder.Build(parsed, convertCompletionTimeToLocalTime: false));
+            Assert.Contains(
+                CompletionTimeFormatter.Format(row, convertToLocalTime: true),
+                TextReportBuilder.Build(parsed, convertCompletionTimeToLocalTime: true));
+        });
+    }
+
     private static void WithEnUs(Action action)
     {
         var t = Thread.CurrentThread;
