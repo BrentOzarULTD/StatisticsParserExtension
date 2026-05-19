@@ -127,21 +127,21 @@ public class ParserItalianTests
         Assert.Equal(944, result.Total.ExecutionTotal.ElapsedMs);
     }
 
-    // The Italian "Messaggio" line is misclassified as InfoRow because the parser
-    // requires the character after lang.ErrorMsg ("Mes") to be a space or end-of-line,
-    // and "Messaggio"[3] is 's'. This test pins that current behavior; if the parser
-    // is later updated to recognize the full Italian "Messaggio" token, update this
-    // test to expect ErrorRow instead.
+    // Italian error lines begin with the full word "Messaggio" (ErrorMsg = "Messaggio"),
+    // so the "Messaggio NNN, ..." header and its following detail line are both captured
+    // as ErrorRows, matching English/Spanish "Msg" handling.
     [Fact]
-    public void ParseData_ItalianSample_MessaggioErrorIsCurrentlyInfoRow()
+    public void ParseData_ItalianSample_MessaggioErrorIsCaptured()
     {
         var result = Parser.ParseData(ItalianLargeBatchSample, ParserLanguage.Italian);
 
-        Assert.Empty(result.Data.OfType<ErrorRow>());
+        var errors = result.Data.OfType<ErrorRow>().Select(r => r.Text).ToList();
+        Assert.Equal(2, errors.Count);
+        Assert.Equal("Messaggio 207, livello 16, stato 1, riga 1", errors[0]);
+        Assert.Equal("Il nome di colonna 'test' non è valido.", errors[1]);
 
         var info = result.Data.OfType<InfoRow>().Select(r => r.Text).ToList();
-        Assert.Contains("Messaggio 207, livello 16, stato 1, riga 1", info);
-        Assert.Contains("Il nome di colonna 'test' non è valido.", info);
+        Assert.DoesNotContain("Messaggio 207, livello 16, stato 1, riga 1", info);
     }
 
     [Fact]

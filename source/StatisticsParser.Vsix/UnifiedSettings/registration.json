@@ -1,6 +1,19 @@
 {
   "$schema": "https://aka.ms/unified-settings-experience/registration/schema",
   "properties": {
+    "statisticsParser.language": {
+      "type": "string",
+      "title": "Language",
+      "description": "Language of the STATISTICS output to parse. 'Auto-detect' picks English, Spanish, or Italian from markers in the Messages text; the other choices force a specific language.",
+      "default": "auto",
+      "enum": [ "auto", "en", "es", "it" ],
+      "enumItemLabels": [
+        "Auto-detect",
+        "English",
+        "Spanish",
+        "Italian"
+      ]
+    },
     "statisticsParser.fontSize": {
       "type": "string",
       "title": "Font Size",

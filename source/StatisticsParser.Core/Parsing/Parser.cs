@@ -31,7 +31,7 @@ public static class Parser
 
     public static ParseResult ParseData(string text, ParserLanguage lang, bool suppressZeroColumns)
     {
-        var result = new ParseResult();
+        var result = new ParseResult { Language = lang };
         if (string.IsNullOrEmpty(text))
             return result;
 
@@ -128,10 +128,13 @@ public static class Parser
                 return RowType.RowsAffected;
         }
 
-        if (lang.ErrorMsg.Length > 0
-            && line.StartsWith(lang.ErrorMsg, StringComparison.Ordinal))
+        // Error lines are matched by prefix: English/Spanish "Msg NNN, ...", Italian
+        // "Messaggio NNN, ..." (caught by the "Mes" prefix). A line starting with any
+        // configured marker is an error row.
+        for (int i = 0; i < lang.ErrorMsg.Count; i++)
         {
-            if (line.Length == lang.ErrorMsg.Length || line[lang.ErrorMsg.Length] == ' ')
+            if (lang.ErrorMsg[i].Length > 0
+                && line.StartsWith(lang.ErrorMsg[i], StringComparison.Ordinal))
                 return RowType.Error;
         }
 

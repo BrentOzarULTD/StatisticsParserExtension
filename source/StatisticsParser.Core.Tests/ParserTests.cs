@@ -45,6 +45,14 @@ public class ParserTests
         "Completion time: 2025-05-27T10:32:37.8122685-04:00\n";
 
     [Fact]
+    public void ParseData_RecordsTheLanguageItUsed()
+    {
+        Assert.Same(ParserLanguage.English, Parser.ParseData(MultiBatchSample).Language);
+        Assert.Same(ParserLanguage.Spanish, Parser.ParseData("", ParserLanguage.Spanish).Language);
+        Assert.Same(ParserLanguage.Italian, Parser.ParseData(MultiBatchSample, ParserLanguage.Italian).Language);
+    }
+
+    [Fact]
     public void ParseData_MultiBatchSample_ProducesTwoIoGroups()
     {
         var result = Parser.ParseData(MultiBatchSample);

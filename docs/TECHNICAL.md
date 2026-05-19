@@ -190,7 +190,7 @@ Parser-relevant fields:
 | `ElapsedTime` | `string` | `"elapsed time = "` | Substring in time data line |
 | `Milliseconds` | `string` | `"ms"` | Unit token after numeric values |
 | `RowsAffected` | `IReadOnlyList<string>` | `["row(s) affected", "row affected", "rows affected"]` | Any substring match indicates a rows-affected line |
-| `ErrorMsg` | `string` | `"Msg"` | First-3-chars match of error lines (Italian: `"Mes"`) |
+| `ErrorMsg` | `IReadOnlyList<string>` | `["Msg"]` | Error-line prefixes; a line starting with any entry is an error row. Italian is `["Mes", "Msg"]` — `"Mes"` prefix-matches `"Messaggio…"`, `"Msg"` catches English-fallback errors |
 | `CompletionTimeLabel` | `string` | `"Completion time: "` | Line prefix; same in all three languages (trailing space) |
 | `Scan` | `IReadOnlyList<string>` | `["scan count"]` | Column-name variants for `IoColumn.Scan` |
 | `Logical` | `IReadOnlyList<string>` | `["logical reads"]` | `IoColumn.Logical` |
@@ -210,11 +210,22 @@ Non-English equivalents (Spanish `Tabla`, Italian `Tabella`, etc.) are sourced v
 
 **Method**: `IoColumn DetermineIoColumn(string columnText)` matches `columnText.Trim()` case-insensitively against each column-variant list and returns the matching `IoColumn` enum value, or `IoColumn.NotFound` if no list contains the input. Mirrors the JS `getIOColumnEnum` pattern.
 
-**Deferred** (tracked in [TODO.md](TODO.md)):
+Display fields (used by the rendering layer, not the parser):
 
-- Language **selection / auto-detect** — `ParseData` accepts a `ParserLanguage` but the SSMS extension always passes `English`. Adding either auto-detect from input markers or a Tools > Options page is future work.
-- **Locale-specific number formats** — Spanish and Italian SQL Server output may emit numbers using `.` thousand separator and `,` decimal separator (per the upstream `numberformat` block). The current parser assumes invariant integers.
-- **UI display string localization** — the Stats Parser tool window renders English column headers (`"Logical Reads"`, `"Totals:"`, `"rows affected"`, etc.) regardless of the parsed input language. Header fields from the upstream JSON (`headerscan`, `headerlogical`, `totals`, `headerrowsaffected`, etc.) are intentionally **not** part of `ParserLanguage` at this stage.
+| C# property | Type | Purpose |
+|---|---|---|
+| `NumberFormat` | `NumberSeparators` | Locale grouping/decimal separators from the upstream `numberformat` block — English `(",", ".")`, Spanish/Italian `(".", ",")`. The parser never uses these (SQL Server emits culture-invariant integers); the VSIX formats displayed numbers with them. |
+| `Header*` (16 properties) | `string` | Localized column headers for the tool-window grids, from upstream `header*` keys. English values are byte-identical to the strings the VSIX previously hardcoded; embedded `\n` marks column-header line breaks. |
+| `CpuLabel` / `ElapsedLabel` / `TotalLabel` / `TotalsLabel` | `string` | Localized time-grid and section labels. |
+| `CompileSectionLabel` / `ExecutionSectionLabel` | `string` | Localized time-section labels (the `compiletime`/`executiontime` headers without trailing colon). |
+| `CompletionTimeDisplayLabel` | `string` | Localized prefix for the rendered completion-time line. |
+| `RowsAffectedSuffix` / `RowAffectedSuffix` | `string` | Localized plural/singular "rows affected" suffix used for display (leading space included). |
+
+**Detection**: `static ParserLanguage Detect(string text)` scores each language by counting unambiguous markers in the text (IO-line table prefix, the CPU-time fragment, the execution/compile-time headers, rows-affected phrases) and returns the strictly-highest scorer; falls back to `English` on null/empty input, no markers, or a tie.
+
+`Parser.ParseData` records the language it used on `ParseResult.Language`, so the rendering layer can drive localized headers/labels and number formatting from the parsed result.
+
+**VSIX wiring**: the extension's `statisticsParser.language` Unified Setting (`Auto` / `English` / `Spanish` / `Italian`, default `Auto`) is resolved by `StatisticsParserOptions.ResolveLanguage(text)` — a fixed choice maps to the matching singleton; `Auto` calls `Detect`. All three VSIX parse call sites use this instead of a hardcoded `English`.
 
 #### Algorithm
 

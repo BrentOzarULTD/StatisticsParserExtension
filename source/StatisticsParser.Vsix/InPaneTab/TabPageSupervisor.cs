@@ -289,7 +289,7 @@ namespace StatisticsParser.Vsix.InPaneTab
             }
 
             ParseResult parsed;
-            try { parsed = Parser.ParseData(capture.Text, ParserLanguage.English, StatisticsParserOptions.SuppressZeroColumns); }
+            try { parsed = Parser.ParseData(capture.Text, StatisticsParserOptions.ResolveLanguage(capture.Text), StatisticsParserOptions.SuppressZeroColumns); }
             catch (Exception ex)
             {
                 _pane?.WriteFailure("RefreshAsync.Parser", ex);

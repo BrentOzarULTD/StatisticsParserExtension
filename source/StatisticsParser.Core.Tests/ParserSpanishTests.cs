@@ -215,4 +215,23 @@ public class ParserSpanishTests
 
         Assert.Equal(18_305_331, io.Total.Logical);
     }
+
+    [Fact]
+    public void ParseData_SpanishSession_EnglishRowsAffectedLinesAreDetected()
+    {
+        // A Spanish-language SQL Server session emits STATISTICS output in Spanish but the
+        // rows-affected line in English. Both plural and singular English forms must classify
+        // as RowsAffected rows, not fall through to plain InfoRows.
+        const string sample =
+            "(2 rows affected)\n" +
+            "(1 row affected)\n";
+
+        var result = Parser.ParseData(sample, ParserLanguage.Spanish);
+
+        var rowsAffected = result.Data.OfType<RowsAffectedRow>().ToList();
+        Assert.Equal(2, rowsAffected.Count);
+        Assert.Equal(2, rowsAffected[0].Count);
+        Assert.Equal(1, rowsAffected[1].Count);
+        Assert.Empty(result.Data.OfType<InfoRow>());
+    }
 }
