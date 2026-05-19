@@ -37,7 +37,16 @@ $vsix = "$repo\source\StatisticsParser.Vsix\bin\x64\Debug\StatisticsParser.vsix"
 $ssms = "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\Ssms.exe"
 & $ssms /UpdateConfiguration /RootSuffix Exp
 
-# 5. Refresh cache, run elevated PowerShell:
+# 5. Launch the experimental SSMS instance.
+& $ssms /RootSuffix Exp /log
+```
+
+For a Release build, swap `Configuration=Debug` for `Configuration=Release` in step 1 and adjust the `$vsix` path (`bin\x64\Release\...`).
+
+Occasionally, we've seen a few icons disappear in the toolbars. If this is occurring run this script and they should magically reappear.
+
+```powershell
+# Refresh cache, run elevated PowerShell:
 $prof = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\SSMS" -Directory |
     Where-Object Name -match '^22\.0_[0-9a-f]+(Exp)?$' |
     Sort-Object LastWriteTime -Descending |
@@ -51,12 +60,7 @@ foreach ($d in 'ComponentModelCache','ImageLibrary','MEFCacheBackup') {
 $ssms = "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\Ssms.exe"
 & $ssms /Setup
 & $ssms /Setup /RootSuffix Exp
-
-# 6. Launch the experimental SSMS instance.
-& $ssms /RootSuffix Exp /log
 ```
-
-For a Release build, swap `Configuration=Debug` for `Configuration=Release` in step 1 and adjust the `$vsix` path (`bin\x64\Release\...`).
 
 ## Verification
 
