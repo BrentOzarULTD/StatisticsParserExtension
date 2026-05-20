@@ -31,7 +31,7 @@ The Parse Statistics tab populated with per-statement IO and time tables (SSMS B
 
 | Component | Version |
 |---|---|
-| SSMS | 22 (64-bit, VS 2026 shell) |
+| SSMS | 22.6 or later (x64 or ARM64, VS 2026 shell) |
 | .NET Framework | 4.8 (ships with SSMS 22) |
 
 ## Install
