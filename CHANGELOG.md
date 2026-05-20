@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 — 2026-05-21
+
+### Added
+
+- Banded (alternating) rows in the Parse Statistics grids, with a Tools > Options toggle (default on). Bands re-render on a live VS theme switch. (#10)
+- Spanish and Italian language support in the VSIX. The parser language is auto-detected from the captured Messages text, with a Tools > Options override (Auto / English / Spanish / Italian). Column headers, labels, and number formatting follow the detected language. (#9)
+- **Options...** command on the Parse Statistics tab right-click menu, opening Tools > Options pre-selected on the Statistics Parser page. (#12)
+- ARM64 SSMS 22 support — a single AnyCPU VSIX now installs on both `amd64` and `arm64` SSMS 22 hosts. (#23)
+
+### Changed
+
+- Minimum supported SSMS is now **22.6** (was 22.0). The installer blocks older builds.
+- The rows-affected line is shown verbatim from the SQL Server message, so singular/plural and language match what was emitted (e.g., a Spanish session that emitted `(2 rows affected)` no longer renders as `2 filas afectadas`).
+- Rows-affected, error, and completion-time lines are recognized against language-independent markers, so they parse correctly when the SSMS UI language differs from the session language (e.g., Italian SSMS running `SET LANGUAGE English`).
+- The completion-time date is formatted in the SSMS UI display language instead of the Windows regional setting, so the date matches the localized "Completion time" label.
+- The **Copy all** text report now honors the **Convert Completion Time to local time** option (previously always converted).
+- Italian errors prefixed `Messaggio` are classified as errors (previously fell through to info rows).
+- README install steps lead with double-clicking the `.vsix`; the PowerShell one-liner is now the fallback. Screenshots refreshed. (#19)
+
+### Fixed
+
+- The About dialog reports the real SSMS product version (e.g., `22.6.11806.211`) instead of the DTE automation-object-model version (frozen at `18.0`). (#24)
+- AppVeyor builds pass `/p:Platform=AnyCPU` explicitly so the csproj `Release|AnyCPU` condition matches.
+
 ## 1.0.0 — 2026-05-14
 
 First public release. SSMS 22 extension that parses `STATISTICS IO` / `STATISTICS TIME` output from the Messages tab and renders it as a third tab — **Parse Statistics** — inside the query window.
