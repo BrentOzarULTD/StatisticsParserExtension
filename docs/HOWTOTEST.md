@@ -23,14 +23,14 @@ Start-Sleep -Seconds 2
 $repo = "Z:\Brent Ozar Unlimited\Code\StatisticsParserExtension"
 & "C:\Program Files\Microsoft Visual Studio\18\Professional\MSBuild\Current\Bin\MSBuild.exe" `
   "$repo\source\StatisticsParser.Vsix\StatisticsParser.Vsix.csproj" `
-  /p:Configuration=Debug /p:Platform=x64 /t:Rebuild /v:minimal /nologo
+  /p:Configuration=Debug /t:Rebuild /v:minimal /nologo
 
 # 2. Uninstall previous version
 $installer = "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\VSIXInstaller.exe"
 & $installer /quiet /rootSuffix:Exp /uninstall:StatisticsParser.4A9EFF2E-819B-453D-BE4C-5DF7B343C0E7
 
 # 3. Install fresh into Exp hive
-$vsix = "$repo\source\StatisticsParser.Vsix\bin\x64\Debug\StatisticsParser.vsix"
+$vsix = "$repo\source\StatisticsParser.Vsix\bin\Debug\StatisticsParser.vsix"
 & $installer /quiet /rootSuffix:Exp /logFile:"$env:TEMP\statsparser-install.log" $vsix
 
 # 4. MANDATORY: rebuild SSMS extension catalog. Skipping this is why the menu doesn't show.
@@ -41,7 +41,7 @@ $ssms = "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Comm
 & $ssms /RootSuffix Exp /log
 ```
 
-For a Release build, swap `Configuration=Debug` for `Configuration=Release` in step 1 and adjust the `$vsix` path (`bin\x64\Release\...`).
+For a Release build, swap `Configuration=Debug` for `Configuration=Release` in step 1 and adjust the `$vsix` path (`bin\Release\...`).
 
 Occasionally, we've seen a few icons disappear in the toolbars. If this is occurring run this script and they should magically reappear.
 

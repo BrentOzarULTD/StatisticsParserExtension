@@ -39,7 +39,7 @@ First public release. SSMS 22 extension that parses `STATISTICS IO` / `STATISTIC
 
 ### Compatibility
 
-- Supports SSMS 22.0 through 22.6+. SSMS 22.6 rebuilt `BrokeredContracts.dll` and changed the signature of `IQueryEditorTabDataServiceBrokered` methods; brokered-method reflection now adapts to both pre- and post-22.6 contracts so Parse Statistics works on every SSMS 22 build.
+- Supports SSMS 22.6+.
 
 ### Requirements
 
