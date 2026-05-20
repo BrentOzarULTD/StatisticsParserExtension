@@ -8,7 +8,7 @@ install:
   - nuget restore StatisticsParserExtension.sln
 
 build_script:
-  - msbuild source\StatisticsParser.Vsix\StatisticsParser.Vsix.csproj /p:Configuration=Release /verbosity:minimal
+  - msbuild source\StatisticsParser.Vsix\StatisticsParser.Vsix.csproj /p:Configuration=Release /p:Platform=AnyCPU /verbosity:minimal
 
 test_script:
   - dotnet test source\StatisticsParser.Core.Tests --configuration Release
