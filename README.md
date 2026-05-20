@@ -38,16 +38,19 @@ The Parse Statistics tab populated with per-statement IO and time tables (SSMS B
 
 1. Download `StatisticsParser.vsix` from [Releases](https://github.com/BrentOzarULTD/StatisticsParserExtension/releases).
 2. Close SSMS.
-3. Run SSMS 22's bundled VSIX installer against the downloaded file. Change the directory to the path where you downloaded StatisticsParser.vsix:
-
-   ```powershell
-   & "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\VSIXInstaller.exe" StatisticsParser.vsix
-   ```
-
-   Confirm the prompt in the VSIX Installer dialog.
+3. Double-click `StatisticsParser.vsix` and follow the VSIX Installer prompts.
 4. Launch SSMS.
 
-Double-clicking the `.vsix` does **not** work on most machines: Windows associates the file with Visual Studio's installer (or shows a "Select an app" picker), and neither route knows how to install into SSMS 22.
+### If double-click doesn't open the installer
+
+- **Windows shows a "Select an app" / "Open with" picker:** choose **Microsoft Visual Studio Version Selector** (`VSLauncher.exe`). Tick "Always use this app" if you want future `.vsix` files to install the same way.
+- **Still no luck:** run SSMS 22's bundled VSIX installer directly from PowerShell. Change to the directory where you downloaded the file first:
+
+  ```powershell
+  & "C:\Program Files\Microsoft SQL Server Management Studio 22\Release\Common7\IDE\VSIXInstaller.exe" StatisticsParser.vsix
+  ```
+
+  Confirm the prompt in the VSIX Installer dialog.
 
 ## Use
 
