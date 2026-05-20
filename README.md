@@ -89,10 +89,10 @@ Confirm the prompt in the VSIX Installer dialog, then reopen SSMS.
 ```powershell
 dotnet build StatisticsParserExtension.sln
 dotnet test source\StatisticsParser.Core.Tests
-msbuild source\StatisticsParser.Vsix /p:Configuration=Release /p:Platform=x64
+msbuild source\StatisticsParser.Vsix /p:Configuration=Release
 ```
 
-The VSIX output lands at `source\StatisticsParser.Vsix\bin\x64\Release\StatisticsParser.vsix`.
+The VSIX output lands at `source\StatisticsParser.Vsix\bin\Release\StatisticsParser.vsix`.
 
 ## Projects
 

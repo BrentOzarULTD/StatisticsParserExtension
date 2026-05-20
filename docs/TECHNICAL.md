@@ -292,17 +292,17 @@ The WPF control should respect the active SSMS color theme by binding to VS reso
 
 ## Build & Packaging
 
-A single VSIX targets SSMS 22 (64-bit, VS 2026 shell). CI produces one release artifact:
+A single VSIX targets SSMS 22 on both AMD64 and ARM64 (VS 2026 shell). CI produces one release artifact:
 
 | Artifact | Target |
 |---|---|
-| `StatisticsParser.vsix` | SSMS 22 |
+| `StatisticsParser.vsix` | SSMS 22 (AMD64 + ARM64) |
 
 Build configurations:
 - `Debug | AnyCPU` → VSIX project (development)
 - `Release | AnyCPU` → VSIX project (release artifact)
 
-Both `StatisticsParser.Core` and `StatisticsParser.Vsix` build as `AnyCPU`. The VSIX runs in the 64-bit SSMS / VS host process; install eligibility is enforced via `<ProductArchitecture>amd64</ProductArchitecture>` in [source.extension.vsixmanifest](../source/StatisticsParser.Vsix/source.extension.vsixmanifest), not the assembly platform. `StatisticsParser.Core`'s .NET Standard 2.0 output is referenced by both the VSIX project (at runtime on .NET Framework 4.8) and the test project (at runtime on .NET 8).
+Both `StatisticsParser.Core` and `StatisticsParser.Vsix` build as `AnyCPU`. Install eligibility is enforced via two `<InstallationTarget>` entries in [source.extension.vsixmanifest](../source/StatisticsParser.Vsix/source.extension.vsixmanifest) — `<ProductArchitecture>amd64</ProductArchitecture>` and `<ProductArchitecture>arm64</ProductArchitecture>` — not the assembly platform. The Vsix is pure managed code (no `DllImport`, no native references), so the single AnyCPU assembly loads correctly into both 64-bit SSMS host processes. `StatisticsParser.Core`'s .NET Standard 2.0 output is referenced by both the VSIX project (at runtime on .NET Framework 4.8) and the test project (at runtime on .NET 8).
 
 ## Distribution
 
