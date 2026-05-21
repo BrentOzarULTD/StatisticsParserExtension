@@ -12,7 +12,7 @@ namespace StatisticsParser.Vsix
         public const string Name = "Statistics Parser";
         public const string Description = @"Parses STATISTICS IO / STATISTICS TIME output from the SSMS Messages tab and renders it in a dockable tool window. ";
         public const string Language = "en-US";
-        public const string Version = "1.0.0";
+        public const string Version = "1.1.0";
         public const string Author = "Brent Ozar Unlimited";
         public const string Tags = "SSMS;SQL Server;Statistics IO;Statistics Time;Performance";
         public const bool IsPreview = false;

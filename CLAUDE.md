@@ -13,14 +13,14 @@ SSMS 22 extension that parses `STATISTICS IO` / `STATISTICS TIME` output from th
 
 - [source/StatisticsParser.Core/](source/StatisticsParser.Core/) — `netstandard2.0`, parsing + models, no external deps
 - [source/StatisticsParser.Core.Tests/](source/StatisticsParser.Core.Tests/) — `net8.0`, xUnit
-- [source/StatisticsParser.Vsix/](source/StatisticsParser.Vsix/) — `net48` x64, WPF + VSIX, references Core
+- [source/StatisticsParser.Vsix/](source/StatisticsParser.Vsix/) — `net48`, WPF + VSIX, references Core
 
 ## Build & test
 
 ```
 dotnet build StatisticsParserExtension.sln
 dotnet test source/StatisticsParser.Core.Tests
-msbuild source/StatisticsParser.Vsix /p:Configuration=Release /p:Platform=x64
+msbuild source/StatisticsParser.Vsix /p:Configuration=Release 
 ```
 
 After any change to `StatisticsParser.Core`, always run `dotnet test source/StatisticsParser.Core.Tests` before reporting the task done.

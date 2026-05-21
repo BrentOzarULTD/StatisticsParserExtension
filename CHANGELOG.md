@@ -12,11 +12,8 @@
 ### Changed
 
 - Minimum supported SSMS is now **22.6** (was 22.0). The installer blocks older builds.
-- The rows-affected line is shown verbatim from the SQL Server message, so singular/plural and language match what was emitted (e.g., a Spanish session that emitted `(2 rows affected)` no longer renders as `2 filas afectadas`).
-- Rows-affected, error, and completion-time lines are recognized against language-independent markers, so they parse correctly when the SSMS UI language differs from the session language (e.g., Italian SSMS running `SET LANGUAGE English`).
 - The completion-time date is formatted in the SSMS UI display language instead of the Windows regional setting, so the date matches the localized "Completion time" label.
 - The **Copy all** text report now honors the **Convert Completion Time to local time** option (previously always converted).
-- Italian errors prefixed `Messaggio` are classified as errors (previously fell through to info rows).
 - README install steps lead with double-clicking the `.vsix`; the PowerShell one-liner is now the fallback. Screenshots refreshed. (#19)
 
 ### Fixed

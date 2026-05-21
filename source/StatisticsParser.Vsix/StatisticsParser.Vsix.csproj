@@ -50,7 +50,7 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <PropertyGroup>
-    <VersionPrefix>1.0.0</VersionPrefix>
+    <VersionPrefix>1.1.0</VersionPrefix>
     <AssemblyVersionStable>$(VersionPrefix).0</AssemblyVersionStable>
   </PropertyGroup>
   <ItemGroup>
