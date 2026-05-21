@@ -17,6 +17,8 @@
                         CanExecute="OnCopyAllCanExecute" />
         <CommandBinding Command="{x:Static local:StatisticsParserControl.ShowAboutCommand}"
                         Executed="OnShowAboutExecuted" />
+        <CommandBinding Command="{x:Static local:StatisticsParserControl.ShowOptionsCommand}"
+                        Executed="OnShowOptionsExecuted" />
     </UserControl.CommandBindings>
     <UserControl.InputBindings>
         <KeyBinding Modifiers="Ctrl+Shift" Key="C"
@@ -34,6 +36,14 @@
                 </MenuItem.Icon>
             </MenuItem>
             <Separator />
+            <MenuItem Header="Options..."
+                      Command="{x:Static local:StatisticsParserControl.ShowOptionsCommand}"
+                      CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <imaging:CrispImage Width="16" Height="16"
+                                        Moniker="{x:Static catalog:KnownMonikers.Settings}" />
+                </MenuItem.Icon>
+            </MenuItem>
             <MenuItem Header="About Statistics Parser..."
                       Command="{x:Static local:StatisticsParserControl.ShowAboutCommand}"
                       CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
@@ -82,8 +92,9 @@
             <Setter Property="HorizontalContentAlignment" Value="Left" />
         </Style>
         <Style TargetType="DataGridCell">
-            <Setter Property="Background"
-                    Value="{DynamicResource {x:Static vsui:EnvironmentColors.ToolWindowBackgroundBrushKey}}" />
+            <!-- Transparent so DataGrid.RowBackground / AlternatingRowBackground show through
+                 (an opaque cell background would paint over row banding). -->
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground"
                     Value="{DynamicResource {x:Static vsui:EnvironmentColors.ToolWindowTextBrushKey}}" />
             <Setter Property="BorderBrush" Value="Transparent" />
@@ -91,8 +102,9 @@
             <Setter Property="Focusable" Value="False" />
         </Style>
         <Style TargetType="DataGridRow">
-            <Setter Property="Background"
-                    Value="{DynamicResource {x:Static vsui:EnvironmentColors.ToolWindowBackgroundBrushKey}}" />
+            <!-- Transparent so the DataGrid's RowBackground / AlternatingRowBackground drive the
+                 row color; an explicit row Background here would override that mechanism. -->
+            <Setter Property="Background" Value="Transparent" />
             <Setter Property="Focusable" Value="False" />
         </Style>
         <!-- Borderless read-only TextBox so non-grid lines (rows-affected, error, info, completion,

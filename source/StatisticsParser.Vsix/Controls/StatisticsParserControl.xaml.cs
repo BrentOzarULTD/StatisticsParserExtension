@@ -32,6 +32,18 @@ namespace StatisticsParser.Vsix.Controls
             name: nameof(ShowAboutCommand),
             ownerType: typeof(StatisticsParserControl));
 
+        public static readonly RoutedUICommand ShowOptionsCommand = new RoutedUICommand(
+            text: "Options",
+            name: nameof(ShowOptionsCommand),
+            ownerType: typeof(StatisticsParserControl));
+
+        // Best-effort page argument handed to the built-in Tools > Options command so the dialog
+        // lands on the Statistics Parser page. The extension uses Unified Settings (registration.json,
+        // category "statisticsParser") and has no DialogPage GUID, so this is the category moniker.
+        // If SSMS 22 does not honor it, cmdidToolsOptions still opens the dialog at its last page —
+        // an acceptable fallback. Adjust this value if SSMS 22 expects a different identifier.
+        private const string StatisticsParserOptionsPageId = "statisticsParser";
+
         private ParseResult _lastParsed;
         // Captured Messages text from the most recent Render call. Held so that an option change
         // affecting parser output (currently only SuppressZeroColumns) can re-parse and refresh
@@ -50,6 +62,12 @@ namespace StatisticsParser.Vsix.Controls
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            // Re-render on a live VS theme switch: the light/dark row-banding choice in
+            // StatisticsViewBuilder is decided when grids are built, so it must be re-evaluated.
+            // -= first guards against a double subscription if Loaded fires without a paired
+            // Unloaded.
+            VSColorTheme.ThemeChanged -= OnThemeChanged;
+            VSColorTheme.ThemeChanged += OnThemeChanged;
 #pragma warning disable VSSDK007
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
@@ -59,10 +77,12 @@ namespace StatisticsParser.Vsix.Controls
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 ApplyFontSettings();
                 _settingsSubscription = reader.SubscribeToChanges(OnSettingsChanged,
+                    StatisticsParserOptions.LanguageMoniker,
                     StatisticsParserOptions.ConvertCompletionTimeToLocalTimeMoniker,
                     StatisticsParserOptions.TempTableNamesMoniker,
                     StatisticsParserOptions.FontSizeMoniker,
-                    StatisticsParserOptions.SuppressZeroColumnsMoniker);
+                    StatisticsParserOptions.SuppressZeroColumnsMoniker,
+                    StatisticsParserOptions.BandedRowsMoniker);
             }).FileAndForget("StatisticsParser/SubscribeUnified");
 #pragma warning restore VSSDK007
         }
@@ -71,16 +91,26 @@ namespace StatisticsParser.Vsix.Controls
         {
             _settingsSubscription?.Dispose();
             _settingsSubscription = null;
+            VSColorTheme.ThemeChanged -= OnThemeChanged;
+        }
+
+        private void OnThemeChanged(ThemeChangedEventArgs e)
+        {
+            // VSColorTheme.ThemeChanged is raised on the UI thread. Rebuild so
+            // StatisticsViewBuilder re-picks the light/dark row band for the new theme.
+            if (_lastParsed != null)
+                Render(_lastText, _lastParsed);
         }
 
         private void OnSettingsChanged(SettingsUpdate update)
         {
-            // Only SuppressZeroColumns affects parser output — the other three options just
+            // SuppressZeroColumns and Language affect parser output — the other options just
             // change rendering. Avoid re-parsing for those, otherwise every Font Size / Temp
             // Table Names / Completion Time toggle drags the (potentially large) Messages
             // text through Parser.ParseData on the UI thread.
             bool needsReparse = update?.ChangedSettingMonikers != null
-                && update.ChangedSettingMonikers.Contains(StatisticsParserOptions.SuppressZeroColumnsMoniker);
+                && (update.ChangedSettingMonikers.Contains(StatisticsParserOptions.SuppressZeroColumnsMoniker)
+                    || update.ChangedSettingMonikers.Contains(StatisticsParserOptions.LanguageMoniker));
 
 #pragma warning disable VSSDK007
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
@@ -91,7 +121,10 @@ namespace StatisticsParser.Vsix.Controls
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 ApplyFontSettings();
                 if (needsReparse && _lastText != null)
-                    Render(_lastText, Parser.ParseData(_lastText, ParserLanguage.English, StatisticsParserOptions.SuppressZeroColumns));
+                    Render(_lastText, Parser.ParseData(
+                        _lastText,
+                        StatisticsParserOptions.ResolveLanguage(_lastText),
+                        StatisticsParserOptions.SuppressZeroColumns));
                 else if (_lastParsed != null)
                     Render(_lastText, _lastParsed);
             }).FileAndForget("StatisticsParser/OnSettingsChanged");
@@ -132,6 +165,9 @@ namespace StatisticsParser.Vsix.Controls
             }
             else
             {
+                // Headers, section labels and number formatting follow the language the input
+                // was parsed in. ParseResult.Language is never null, but guard for safety.
+                var lang = parsed.Language ?? ParserLanguage.English;
                 var pendingTime = new List<TimeRow>();
 
                 foreach (var row in parsed.Data)
@@ -140,8 +176,8 @@ namespace StatisticsParser.Vsix.Controls
                     {
                         if (t.Summary)
                         {
-                            FlushTimeGroup(pendingTime);
-                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildTimeSection(new[] { t }));
+                            FlushTimeGroup(pendingTime, lang);
+                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildTimeSection(new[] { t }, lang));
                             ContentPanel.Children.Add(StatisticsViewBuilder.BuildSummaryNotice());
                         }
                         else
@@ -151,21 +187,21 @@ namespace StatisticsParser.Vsix.Controls
                         continue;
                     }
 
-                    FlushTimeGroup(pendingTime);
+                    FlushTimeGroup(pendingTime, lang);
 
                     switch (row)
                     {
                         case IoGroup g:
-                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildIoSection(g));
+                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildIoSection(g, lang));
                             break;
                         case RowsAffectedRow ra:
-                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildRowsAffected(ra.Count));
+                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildRowsAffected(ra, lang));
                             break;
                         case ErrorRow er:
                             ContentPanel.Children.Add(StatisticsViewBuilder.BuildError(er.Text));
                             break;
                         case CompletionTimeRow ct:
-                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildCompletion(ct.Timestamp));
+                            ContentPanel.Children.Add(StatisticsViewBuilder.BuildCompletion(ct));
                             break;
                         case InfoRow ir:
                             ContentPanel.Children.Add(StatisticsViewBuilder.BuildInfo(ir.Text));
@@ -173,15 +209,15 @@ namespace StatisticsParser.Vsix.Controls
                     }
                 }
 
-                FlushTimeGroup(pendingTime);
+                FlushTimeGroup(pendingTime, lang);
 
-                ContentPanel.Children.Add(StatisticsViewBuilder.BuildSectionLabel("Totals:"));
+                ContentPanel.Children.Add(StatisticsViewBuilder.BuildSectionLabel(lang.TotalsLabel));
                 if (parsed.Total.IoTotal.Data.Count > 0)
                 {
-                    ContentPanel.Children.Add(StatisticsViewBuilder.BuildGrandIoSection(parsed.Total.IoTotal));
+                    ContentPanel.Children.Add(StatisticsViewBuilder.BuildGrandIoSection(parsed.Total.IoTotal, lang));
                 }
                 ContentPanel.Children.Add(StatisticsViewBuilder.BuildGrandTimeSection(
-                    parsed.Total.CompileTotal, parsed.Total.ExecutionTotal));
+                    parsed.Total.CompileTotal, parsed.Total.ExecutionTotal, lang));
             }
 
 #if DEBUG
@@ -189,10 +225,10 @@ namespace StatisticsParser.Vsix.Controls
 #endif
         }
 
-        private void FlushTimeGroup(List<TimeRow> pending)
+        private void FlushTimeGroup(List<TimeRow> pending, ParserLanguage lang)
         {
             if (pending.Count == 0) return;
-            ContentPanel.Children.Add(StatisticsViewBuilder.BuildTimeSection(pending));
+            ContentPanel.Children.Add(StatisticsViewBuilder.BuildTimeSection(pending, lang));
             pending.Clear();
         }
 
@@ -204,7 +240,8 @@ namespace StatisticsParser.Vsix.Controls
 
         private void OnCopyAllExecuted(object sender, ExecutedRoutedEventArgs e)
         {
-            var text = TextReportBuilder.Build(_lastParsed);
+            var text = TextReportBuilder.Build(
+                _lastParsed, StatisticsParserOptions.ConvertCompletionTimeToLocalTime);
             if (string.IsNullOrEmpty(text)) return;
             try
             {
@@ -230,6 +267,29 @@ namespace StatisticsParser.Vsix.Controls
                 new WindowInteropHelper(dlg).Owner = owner;
             }
             dlg.ShowDialog();
+            e.Handled = true;
+        }
+
+        private void OnShowOptionsExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            try
+            {
+                if (Package.GetGlobalService(typeof(SVsUIShell)) is IVsUIShell uiShell)
+                {
+                    // Invoke the built-in Tools > Options command, passing the Statistics Parser
+                    // settings page as the argument so the dialog opens pre-selected on it.
+                    Guid cmdSet = VSConstants.GUID_VSStandardCommandSet97;
+                    object arg = StatisticsParserOptionsPageId;
+                    uiShell.PostExecCommand(ref cmdSet,
+                        (uint)VSConstants.VSStd97CmdID.ToolsOptions, 0, ref arg);
+                }
+            }
+            catch (Exception)
+            {
+                // Opening the Options dialog is non-critical; if the shell rejects the command
+                // there is no host for an error toast here, so swallow like OnCopyAllExecuted.
+            }
             e.Handled = true;
         }
     }

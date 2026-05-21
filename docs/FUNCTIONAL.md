@@ -155,4 +155,4 @@ Alongside the tables, the tool also surfaces:
 
 - **Rows affected** — displayed inline wherever it appears in the output
 - **Error messages** — SQL Server `Msg` errors are shown in red text
-- **Completion time** — statement completion timestamps, formatted in a locale-aware way
+- **Completion time** — statement completion timestamps; the date follows the SSMS UI display language, while the leading label is echoed verbatim from the message

@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -7,7 +8,6 @@ using System.Windows;
 using System.Windows.Navigation;
 using System.Windows.Threading;
 using Microsoft.VisualStudio.Shell;
-using Microsoft.VisualStudio.Shell.Interop;
 
 namespace StatisticsParser.Vsix.Controls
 {
@@ -78,10 +78,18 @@ namespace StatisticsParser.Vsix.Controls
 
         private static string GetSsmsVersionLine()
         {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            var dte = Package.GetGlobalService(typeof(SDTE)) as EnvDTE.DTE;
-            if (dte == null) return "(unavailable)";
-            return dte.Version + "  (" + dte.Edition + ")";
+            try
+            {
+                using (var process = Process.GetCurrentProcess())
+                {
+                    var info = process.MainModule?.FileVersionInfo;
+                    if (info != null && !string.IsNullOrWhiteSpace(info.ProductVersion))
+                        return info.ProductVersion;
+                }
+            }
+            catch { }
+
+            return "(unavailable)";
         }
 
         private static string SafeGet(Func<string> getter)

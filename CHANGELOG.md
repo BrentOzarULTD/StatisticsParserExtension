@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.0 — 2026-05-21
+
+### Added
+
+- Banded (alternating) rows in the Parse Statistics grids, with a Tools > Options toggle (default on). Bands re-render on a live VS theme switch. (#10)
+- Spanish and Italian language support in the VSIX. The parser language is auto-detected from the captured Messages text, with a Tools > Options override (Auto / English / Spanish / Italian). Column headers, labels, and number formatting follow the detected language. (#9)
+- **Options...** command on the Parse Statistics tab right-click menu, opening Tools > Options pre-selected on the Statistics Parser page. (#12)
+- ARM64 SSMS 22 support — a single AnyCPU VSIX now installs on both `amd64` and `arm64` SSMS 22 hosts. (#23)
+
+### Changed
+
+- Minimum supported SSMS is now **22.6** (was 22.0). The installer blocks older builds.
+- The completion-time date is formatted in the SSMS UI display language instead of the Windows regional setting, so the date matches the localized "Completion time" label.
+- The **Copy all** text report now honors the **Convert Completion Time to local time** option (previously always converted).
+- README install steps lead with double-clicking the `.vsix`; the PowerShell one-liner is now the fallback. Screenshots refreshed. (#19)
+
+### Fixed
+
+- The About dialog reports the real SSMS product version (e.g., `22.6.11806.211`) instead of the DTE automation-object-model version (frozen at `18.0`). (#24)
+- AppVeyor builds pass `/p:Platform=AnyCPU` explicitly so the csproj `Release|AnyCPU` condition matches.
+
 ## 1.0.0 — 2026-05-14
 
 First public release. SSMS 22 extension that parses `STATISTICS IO` / `STATISTICS TIME` output from the Messages tab and renders it as a third tab — **Parse Statistics** — inside the query window.
@@ -39,7 +60,7 @@ First public release. SSMS 22 extension that parses `STATISTICS IO` / `STATISTIC
 
 ### Compatibility
 
-- Supports SSMS 22.0 through 22.6+. SSMS 22.6 rebuilt `BrokeredContracts.dll` and changed the signature of `IQueryEditorTabDataServiceBrokered` methods; brokered-method reflection now adapts to both pre- and post-22.6 contracts so Parse Statistics works on every SSMS 22 build.
+- Supports SSMS 22.6+.
 
 ### Requirements
 

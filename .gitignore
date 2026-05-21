@@ -15,6 +15,9 @@ source/StatisticsParser.Vsix/extension.vsixmanifest
 *.sln.docstates
 *.vspx
 
+# C# Dev Project cache
+*.csproj.lscache 
+
 # NuGet
 packages/
 *.nupkg

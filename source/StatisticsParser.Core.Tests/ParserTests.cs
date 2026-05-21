@@ -45,6 +45,14 @@ public class ParserTests
         "Completion time: 2025-05-27T10:32:37.8122685-04:00\n";
 
     [Fact]
+    public void ParseData_RecordsTheLanguageItUsed()
+    {
+        Assert.Same(ParserLanguage.English, Parser.ParseData(MultiBatchSample).Language);
+        Assert.Same(ParserLanguage.Spanish, Parser.ParseData("", ParserLanguage.Spanish).Language);
+        Assert.Same(ParserLanguage.Italian, Parser.ParseData(MultiBatchSample, ParserLanguage.Italian).Language);
+    }
+
+    [Fact]
     public void ParseData_MultiBatchSample_ProducesTwoIoGroups()
     {
         var result = Parser.ParseData(MultiBatchSample);
@@ -202,7 +210,9 @@ public class ParserTests
         var rowsAffected = result.Data.OfType<RowsAffectedRow>().ToList();
         Assert.Equal(2, rowsAffected.Count);
         Assert.Equal(13431682, rowsAffected[0].Count);
+        Assert.Equal("row(s) affected", rowsAffected[0].Label);
         Assert.Equal(233033, rowsAffected[1].Count);
+        Assert.Equal("row(s) affected", rowsAffected[1].Label);
     }
 
     [Fact]
@@ -229,6 +239,7 @@ public class ParserTests
         Assert.Equal(expected, completion.Timestamp);
         // Lock in offset-preservation: parser must NOT normalize to UTC.
         Assert.Equal(TimeSpan.FromHours(-4), completion.Timestamp.Offset);
+        Assert.Equal("Completion time: ", completion.Label);
     }
 
     [Fact]
