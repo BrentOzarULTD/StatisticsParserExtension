@@ -56,6 +56,12 @@
       "title": "Convert Completion Time to local time",
       "description": "Show 'Completion Time' lines from the Messages tab in the local time zone instead of the server's reported offset.",
       "default": false
+    },
+    "statisticsParser.checkForUpdates": {
+      "type": "boolean",
+      "title": "Check for Updates",
+      "description": "Automatically check for a newer version of the Statistics Parser extension. The manual 'Check for Updates' button in the About dialog runs even when this is off.",
+      "default": true
     }
   },
   "categories": {

@@ -120,8 +120,63 @@
             <Setter Property="Foreground"
                     Value="{DynamicResource {x:Static vsui:EnvironmentColors.ToolWindowTextBrushKey}}" />
         </Style>
+        <!-- Flat borderless button used by the update banner's ✕ Dismiss action. -->
+        <Style x:Key="UpdateBannerFlatButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Foreground"
+                    Value="{DynamicResource {x:Static vsui:EnvironmentColors.SystemInfoTextBrushKey}}" />
+            <Setter Property="Padding" Value="4,0" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Background="{TemplateBinding Background}"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center"
+                                              VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
-    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-        <StackPanel x:Name="ContentPanel" Margin="12" />
-    </ScrollViewer>
+    <DockPanel LastChildFill="True">
+        <Border x:Name="UpdateBanner"
+                DockPanel.Dock="Top"
+                Visibility="Collapsed"
+                BorderThickness="0,0,0,1"
+                Padding="8,6"
+                Background="{DynamicResource {x:Static vsui:EnvironmentColors.SystemInfoBackgroundBrushKey}}"
+                BorderBrush="{DynamicResource {x:Static vsui:EnvironmentColors.ToolTipBorderBrushKey}}"
+                TextElement.Foreground="{DynamicResource {x:Static vsui:EnvironmentColors.SystemInfoTextBrushKey}}">
+            <DockPanel LastChildFill="True">
+                <imaging:CrispImage DockPanel.Dock="Left"
+                                    Width="16" Height="16"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    Moniker="{x:Static catalog:KnownMonikers.StatusInformation}" />
+                <Button DockPanel.Dock="Right"
+                        x:Name="UpdateBannerDismissButton"
+                        Content="✕"
+                        ToolTip="Dismiss"
+                        MinWidth="20"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource UpdateBannerFlatButtonStyle}"
+                        Click="OnUpdateDismiss" />
+                <TextBlock x:Name="UpdateBannerText"
+                           VerticalAlignment="Center"
+                           TextWrapping="Wrap">
+                    <Run x:Name="UpdateBannerMessage" Text="" />
+                    <Hyperlink x:Name="UpdateBannerLink"
+                               NavigateUri="https://github.com/BrentOzarULTD/StatisticsParserExtension/releases/latest"
+                               RequestNavigate="OnUpdateWhatsNew">What's new</Hyperlink>
+                </TextBlock>
+            </DockPanel>
+        </Border>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="ContentPanel" Margin="12" />
+        </ScrollViewer>
+    </DockPanel>
 </UserControl>

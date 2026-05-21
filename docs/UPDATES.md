@@ -20,8 +20,8 @@ JSON is parsed with `DataContractJsonSerializer` (no new package dependency),
 matching the Core project's "no external deps" style.
 
 Version numbers are now consistent (`Vsix.Version`, csproj `VersionPrefix`, and
-the stamped manifest are all `1.0.0`). Current installed version for the
-comparison comes from `AssemblyFileVersion` (`1.0.0.<git-count>`, what the About
+the stamped manifest are all `1.1.0`). Current installed version for the
+comparison comes from `AssemblyFileVersion` (`1.1.0.<git-count>`, what the About
 dialog already displays), with `Vsix.Version` as fallback.
 
 ## Version source file
@@ -31,14 +31,14 @@ New file `latest-version.json` at the repo root, published to:
 
 ```json
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "url": "https://github.com/BrentOzarULTD/StatisticsParserExtension/releases/latest",
   "notes": "Release notes shown as a tooltip."
 }
 ```
 
-Seed `version` at `1.0.0` so it never falsely notifies; the maintainer bumps it
-(and `VersionPrefix`) on each release.
+Seed `version` at the current released version (`1.1.0`) so it never falsely
+notifies; the maintainer bumps it (and `VersionPrefix`) on each release.
 
 ## New files — `source/StatisticsParser.Vsix/Updates/`
 
@@ -102,21 +102,43 @@ it is a deliberate user action.
 - Replace the bare root `ScrollViewer` (lines 122-124) with a `DockPanel`: a
   banner `Border` (`DockPanel.Dock="Top"`, `Visibility="Collapsed"`) above the
   existing `ScrollViewer`.
-- Banner styled with `EnvironmentColors.InfoBackgroundBrushKey` /
-  `InfoTextBrushKey` / `InfoBorderBrushKey` (DynamicResource, like existing
-  theme keys); `imaging:CrispImage` with `KnownMonikers.StatusInformation`;
-  flat "What's new" / "Download" / dismiss (`✕`) buttons (new borderless
-  styles in `UserControl.Resources`).
+- Banner `Border` contains a `DockPanel`:
+  - **Left** (`DockPanel.Dock="Left"`): `imaging:CrispImage` 16×16 with
+    `KnownMonikers.StatusInformation`, vertically centred.
+  - **Right** (`DockPanel.Dock="Right"`): dismiss `Button` with `Content="✕"`
+    and `ToolTip="Dismiss"`, using a new borderless flat button style added
+    to `UserControl.Resources` alongside the existing `DataGridCell` /
+    `DataGridRow` / `TextBox` styles.
+  - **Centre** (fills): `TextBlock` (`TextWrapping="Wrap"`) reading
+    "A new Statistics Parser version (X.Y.Z) is available!" followed by an
+    inline `Hyperlink` "What's new" wired with `RequestNavigate="OnNavigate"`
+    (the same handler the About dialog already uses). The version number and
+    the hyperlink's `NavigateUri` are filled in at runtime by `ShowUpdateBanner`
+    from `UpdateInfo.Version` and `UpdateInfo.Url`.
+- Colours via `EnvironmentColors.SystemInfoBackgroundBrushKey` /
+  `SystemInfoTextBrushKey` (the actual InfoBar-style brushes — there are no
+  `InfoBackgroundBrushKey` / `InfoTextBrushKey` members on `EnvironmentColors`
+  in this SDK; the `System*` variants are the InfoBar / tooltip family) and
+  `ToolTipBorderBrushKey` for the bottom border (no `InfoBorderBrushKey`
+  exists). All applied via `DynamicResource` + `x:Static`, matching existing
+  theme-key usage in the file.
+- "What's new" opens the GitHub release page (which is also the download
+  target), so there is no separate "Download" button. A separately-labelled
+  "Skip this version" link is deferred — the ✕ button already carries
+  skip-this-version semantics via `DismissedVersion`.
 
 ### `Controls/StatisticsParserControl.xaml.cs`
 - In `OnLoaded` (line 63), after the existing `StatisticsParserOptions.Refresh(reader)`
   runs, add a `JoinableTaskFactory.RunAsync(...).FileAndForget(...)` that calls
   `CheckAsync(force:false, respectOptOut:true)`, and on
   `UpdateAvailable && !IsDismissed(...)` calls `ShowUpdateBanner`.
-- Add `ShowUpdateBanner`, `OnUpdateWhatsNew`, `OnUpdateDownload`,
-  `OnUpdateDismiss` (persists via `UpdateCheckService.Dismiss`), and an
-  `OpenUrl` helper (`Process.Start` with `UseShellExecute`, swallow like
-  `OnCopyAllExecuted` at line 217).
+- Add `ShowUpdateBanner(UpdateInfo)` (sets the message text with the version
+  interpolated and the hyperlink's `NavigateUri`, then unhides the banner),
+  `OnUpdateWhatsNew` (reuses the About dialog's `OnNavigate` pattern —
+  `VsShellUtilities.OpenSystemBrowser` inside try/catch), and
+  `OnUpdateDismiss` (calls `UpdateCheckService.Dismiss` and collapses the
+  banner). No `OnUpdateDownload` / `OpenUrl` helper — those went away with
+  the second button.
 
 ### `Controls/AboutDialog.xaml`
 - Add an `UpdateStatusText` `TextBlock` below `VersionText` (lines 31-33).
