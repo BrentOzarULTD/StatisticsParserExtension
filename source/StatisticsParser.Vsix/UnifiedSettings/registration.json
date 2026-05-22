@@ -12,7 +12,11 @@
         "English",
         "Spanish",
         "Italian"
-      ]
+      ],
+      "placements": [
+        { "category": "statisticsParser.general" }
+      ],
+      "order": 0
     },
     "statisticsParser.fontSize": {
       "type": "string",
@@ -25,7 +29,11 @@
         "Large",
         "Normal",
         "Small"
-      ]
+      ],
+      "placements": [
+        { "category": "statisticsParser.display" }
+      ],
+      "order": 0
     },
     "statisticsParser.tempTableNamesMode": {
       "type": "string",
@@ -37,37 +45,69 @@
         "Do not change names",
         "Shorten names",
         "Query names"
-      ]
-    },
-    "statisticsParser.suppressZeroColumns": {
-      "type": "boolean",
-      "title": "Hide All-Zero Columns",
-      "description": "Hide columns from the Parse Statistics grid when every row in the result set is zero for that column.",
-      "default": true
+      ],
+      "placements": [
+        { "category": "statisticsParser.display" }
+      ],
+      "order": 1
     },
     "statisticsParser.bandedRows": {
       "type": "boolean",
       "title": "Banded Rows",
       "description": "Shade alternating rows in the Parse Statistics grids for easier reading.",
-      "default": true
+      "default": true,
+      "placements": [
+        { "category": "statisticsParser.display" }
+      ],
+      "order": 2
+    },
+    "statisticsParser.suppressZeroColumns": {
+      "type": "boolean",
+      "title": "Hide All-Zero Columns",
+      "description": "Hide columns from the Parse Statistics grid when every row in the result set is zero for that column.",
+      "default": true,
+      "placements": [
+        { "category": "statisticsParser.display" }
+      ],
+      "order": 3
     },
     "statisticsParser.convertCompletionTimeToLocalTime": {
       "type": "boolean",
       "title": "Convert Completion Time to local time",
       "description": "Show 'Completion Time' lines from the Messages tab in the local time zone instead of the server's reported offset.",
-      "default": false
+      "default": false,
+      "placements": [
+        { "category": "statisticsParser.display" }
+      ],
+      "order": 4
     },
     "statisticsParser.checkForUpdates": {
       "type": "boolean",
       "title": "Check for Updates",
       "description": "Automatically check for a newer version of the Statistics Parser extension. The manual 'Check for Updates' button in the About dialog runs even when this is off.",
-      "default": true
+      "default": true,
+      "placements": [
+        { "category": "statisticsParser.updates" }
+      ],
+      "order": 0
     }
   },
   "categories": {
     "statisticsParser": {
       "title": "Statistics Parser",
       "description": "Transforms STATISTICS IO / STATISTICS TIME output from the Messages tab into a structured, readable view. Brought to you by the folks at Brent Ozar Unlimited."
+    },
+    "statisticsParser.display": {
+      "title": "Display",
+      "order": 0
+    },
+    "statisticsParser.general": {
+      "title": "General",
+      "order": 1
+    },
+    "statisticsParser.updates": {
+      "title": "Updates",
+      "order": 2
     }
   }
 }
