@@ -7,6 +7,7 @@
              xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
              xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
              xmlns:local="clr-namespace:StatisticsParser.Vsix.Controls"
+             xmlns:vsix="clr-namespace:StatisticsParser.Vsix"
              mc:Ignorable="d"
              d:DesignHeight="200" d:DesignWidth="400"
              Background="{DynamicResource {x:Static vsui:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
@@ -170,7 +171,7 @@
                            TextWrapping="Wrap">
                     <Run x:Name="UpdateBannerMessage" Text="" />
                     <Hyperlink x:Name="UpdateBannerLink"
-                               NavigateUri="https://github.com/BrentOzarULTD/StatisticsParserExtension/releases/latest"
+                               NavigateUri="{x:Static vsix:VsixDefaults.ReleasesLatestUri}"
                                RequestNavigate="OnUpdateWhatsNew">What's new</Hyperlink>
                 </TextBlock>
             </DockPanel>

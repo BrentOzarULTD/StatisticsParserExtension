@@ -12,15 +12,6 @@ namespace StatisticsParser.Vsix.Updates
 {
     internal static class UpdateCheckService
     {
-        // Override for tests / local manual verification. Default points at the published manifest
-        // on GitHub's raw CDN (Option B — avoids the rate-limited GitHub API).
-        public static string ManifestUrl =
-            "https://raw.githubusercontent.com/BrentOzarULTD/StatisticsParserExtension/main/latest-version.json";
-
-        private static readonly TimeSpan ThrottleInterval = TimeSpan.FromHours(24);
-        private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(8);
-        private const string UserAgent = "StatisticsParser-Vsix";
-
         private static readonly object _stateLock = new object();
 
         public static Version GetCurrentVersion()
@@ -61,16 +52,20 @@ namespace StatisticsParser.Vsix.Updates
 
         public static async Task<UpdateCheckResult> CheckAsync(bool force, bool respectOptOut, CancellationToken ct)
         {
+            UpdateLog.Info("CheckAsync start: force={0}, respectOptOut={1}", force, respectOptOut);
             try
             {
                 if (respectOptOut && !StatisticsParserOptions.CheckForUpdates)
+                {
+                    UpdateLog.Info("Skipped — Check For Updates option is off");
                     return UpdateCheckResult.Disabled();
+                }
 
                 UpdateState state = LoadState();
 
                 bool throttled = !force
                     && state.LastCheckUtc.HasValue
-                    && (DateTime.UtcNow - state.LastCheckUtc.Value) < ThrottleInterval;
+                    && (DateTime.UtcNow - state.LastCheckUtc.Value) < VsixDefaults.UpdateCheckThrottle;
 
                 Version latestVersion = null;
                 string latestUrl = null;
@@ -83,14 +78,20 @@ namespace StatisticsParser.Vsix.Updates
                     latestVersion = cached;
                     latestUrl = state.LatestUrl;
                     latestNotes = state.LatestNotes;
+                    UpdateLog.Info("Using cached manifest from {0:o} (latest={1})", state.LastCheckUtc, latestVersion);
                 }
                 else
                 {
+                    UpdateLog.Info("Fetching manifest from {0}", VsixDefaults.ManifestUrl);
                     VersionManifest manifest = await FetchManifestAsync(ct).ConfigureAwait(false);
                     if (manifest == null
                         || string.IsNullOrEmpty(manifest.Version)
                         || !Version.TryParse(manifest.Version, out latestVersion))
                     {
+                        UpdateLog.Warn(
+                            "Manifest unusable: manifestNull={0}, rawVersion={1}",
+                            manifest == null,
+                            manifest == null ? "<null>" : (manifest.Version ?? "<null>"));
                         return force ? UpdateCheckResult.Failed() : UpdateCheckResult.UpToDate();
                     }
 
@@ -105,17 +106,23 @@ namespace StatisticsParser.Vsix.Updates
                         fresh.LatestUrl = latestUrl;
                         fresh.LatestNotes = latestNotes;
                         UpdateStateStore.Save(fresh);
+                        UpdateLog.Info("State saved: latest={0}, lastCheck={1:o}", latestVersion, fresh.LastCheckUtc);
                     }
                 }
 
                 var current = GetCurrentVersion();
                 if (latestVersion > current)
+                {
+                    UpdateLog.Info("Update available: current={0}, latest={1}", current, latestVersion);
                     return UpdateCheckResult.Available(new UpdateInfo(latestVersion, latestUrl, latestNotes));
+                }
 
+                UpdateLog.Info("Up to date: current={0}, latest={1}", current, latestVersion);
                 return UpdateCheckResult.UpToDate();
             }
-            catch
+            catch (Exception ex)
             {
+                UpdateLog.ErrorEx(ex, "CheckAsync threw");
                 return UpdateCheckResult.Failed();
             }
         }
@@ -136,12 +143,20 @@ namespace StatisticsParser.Vsix.Updates
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
 
                 using (var handler = new HttpClientHandler())
-                using (var client = new HttpClient(handler) { Timeout = RequestTimeout })
+                using (var client = new HttpClient(handler) { Timeout = VsixDefaults.UpdateRequestTimeout })
                 {
-                    client.DefaultRequestHeaders.UserAgent.ParseAdd(UserAgent + "/" + Vsix.Version);
-                    using (var response = await client.GetAsync(ManifestUrl, ct).ConfigureAwait(false))
+                    client.DefaultRequestHeaders.UserAgent.ParseAdd(VsixDefaults.UpdateCheckUserAgent + "/" + Vsix.Version);
+                    using (var response = await client.GetAsync(VsixDefaults.ManifestUrl, ct).ConfigureAwait(false))
                     {
-                        if (!response.IsSuccessStatusCode) return null;
+                        if (!response.IsSuccessStatusCode)
+                        {
+                            UpdateLog.Warn(
+                                "Manifest HTTP {0} ({1}) from {2}",
+                                (int)response.StatusCode,
+                                response.StatusCode,
+                                VsixDefaults.ManifestUrl);
+                            return null;
+                        }
                         using (var stream = await response.Content.ReadAsStreamAsync().ConfigureAwait(false))
                         using (var ms = new MemoryStream())
                         {
@@ -153,8 +168,9 @@ namespace StatisticsParser.Vsix.Updates
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                UpdateLog.ErrorEx(ex, "Manifest fetch threw for {0}", VsixDefaults.ManifestUrl);
                 return null;
             }
         }

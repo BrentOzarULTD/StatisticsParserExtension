@@ -126,7 +126,7 @@ namespace StatisticsParser.Vsix.Controls
                     var info = result.Update;
                     UpdateStatusText.Inlines.Add(new Run("Version " + info.Version + " is available — "));
                     var url = string.IsNullOrEmpty(info.Url)
-                        ? "https://github.com/BrentOzarULTD/StatisticsParserExtension/releases/latest"
+                        ? VsixDefaults.ReleasesLatestUrl
                         : info.Url;
                     var link = new Hyperlink(new Run("Download"))
                     {

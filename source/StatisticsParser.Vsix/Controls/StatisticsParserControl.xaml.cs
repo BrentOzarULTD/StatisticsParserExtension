@@ -93,10 +93,14 @@ namespace StatisticsParser.Vsix.Controls
             ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
             {
                 var result = await UpdateCheckService.CheckAsync(force: false, respectOptOut: true, CancellationToken.None);
+                UpdateLog.Info("OnLoaded update check returned {0}", result.Status);
                 if (result.Status != UpdateStatus.UpdateAvailable || result.Update == null)
                     return;
                 if (UpdateCheckService.IsDismissed(result.Update.Version))
+                {
+                    UpdateLog.Info("Banner suppressed — version {0} previously dismissed", result.Update.Version);
                     return;
+                }
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 ShowUpdateBanner(result.Update);
             }).FileAndForget("StatisticsParser/CheckForUpdates");
@@ -116,6 +120,7 @@ namespace StatisticsParser.Vsix.Controls
             if (!string.IsNullOrEmpty(info.Notes))
                 UpdateBanner.ToolTip = info.Notes;
             UpdateBanner.Visibility = Visibility.Visible;
+            UpdateLog.Info("Banner shown for version {0}", info.Version);
         }
 
         private void OnUpdateWhatsNew(object sender, RequestNavigateEventArgs e)

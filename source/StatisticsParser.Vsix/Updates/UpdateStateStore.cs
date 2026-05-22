@@ -6,19 +6,16 @@ namespace StatisticsParser.Vsix.Updates
 {
     internal static class UpdateStateStore
     {
-        private const string AppFolderName = "StatisticsParser";
-        private const string StateFileName = "update-state.json";
-
         public static string StatePath => Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            AppFolderName,
-            StateFileName);
+            VsixDefaults.AppDataFolderName,
+            VsixDefaults.UpdateStateFileName);
 
         public static UpdateState Load()
         {
+            string path = StatePath;
             try
             {
-                string path = StatePath;
                 if (!File.Exists(path)) return new UpdateState();
 
                 using (var fs = File.OpenRead(path))
@@ -27,8 +24,9 @@ namespace StatisticsParser.Vsix.Updates
                     return (UpdateState)serializer.ReadObject(fs) ?? new UpdateState();
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                UpdateLog.ErrorEx(ex, "UpdateStateStore.Load failed for {0}", path);
                 return new UpdateState();
             }
         }
@@ -36,9 +34,9 @@ namespace StatisticsParser.Vsix.Updates
         public static void Save(UpdateState state)
         {
             if (state == null) return;
+            string path = StatePath;
             try
             {
-                string path = StatePath;
                 string dir = Path.GetDirectoryName(path);
                 if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
                     Directory.CreateDirectory(dir);
@@ -49,9 +47,10 @@ namespace StatisticsParser.Vsix.Updates
                     serializer.WriteObject(fs, state);
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 // Best-effort. Update notification is non-essential; never disrupt SSMS.
+                UpdateLog.ErrorEx(ex, "UpdateStateStore.Save failed for {0}", path);
             }
         }
     }

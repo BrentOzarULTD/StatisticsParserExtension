@@ -93,6 +93,7 @@
     <Compile Include="Updates\UpdateCheckResult.cs" />
     <Compile Include="Updates\UpdateCheckService.cs" />
     <Compile Include="Updates\UpdateInfo.cs" />
+    <Compile Include="Updates\UpdateLog.cs" />
     <Compile Include="Updates\UpdateState.cs" />
     <Compile Include="Updates\UpdateStateStore.cs" />
     <Compile Include="Updates\VersionManifest.cs" />
@@ -107,6 +108,7 @@
       <DesignTime>True</DesignTime>
       <DependentUpon>VSCommandTable.vsct</DependentUpon>
     </Compile>
+    <Compile Include="VsixDefaults.cs" />
   </ItemGroup>
   <ItemGroup>
     <Page Include="Controls\AboutDialog.xaml">
