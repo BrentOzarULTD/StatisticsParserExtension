@@ -21,7 +21,7 @@
     "statisticsParser.fontSize": {
       "type": "string",
       "title": "Font Size",
-      "description": "Font size for the Parse Statistics tab, relative to the Visual Studio Environment Font.",
+      "description": "Font size for the Statistics Parser tab, relative to the Visual Studio Environment Font.",
       "default": "normal",
       "enum": [ "extraLarge", "large", "normal", "small" ],
       "enumItemLabels": [
@@ -38,7 +38,7 @@
     "statisticsParser.tempTableNamesMode": {
       "type": "string",
       "title": "Temp Table Names",
-      "description": "How to render temp table names in the Parse Statistics grid.",
+      "description": "How to render temp table names in the Statistics Parser grid.",
       "default": "queryName",
       "enum": [ "doNotChange", "shorten", "queryName" ],
       "enumItemLabels": [
@@ -54,7 +54,7 @@
     "statisticsParser.bandedRows": {
       "type": "boolean",
       "title": "Banded Rows",
-      "description": "Shade alternating rows in the Parse Statistics grids for easier reading.",
+      "description": "Shade alternating rows in the Statistics Parser grids for easier reading.",
       "default": true,
       "placements": [
         { "category": "statisticsParser.display" }
@@ -64,7 +64,7 @@
     "statisticsParser.suppressZeroColumns": {
       "type": "boolean",
       "title": "Hide All-Zero Columns",
-      "description": "Hide columns from the Parse Statistics grid when every row in the result set is zero for that column.",
+      "description": "Hide columns from the Statistics Parser grid when every row in the result set is zero for that column.",
       "default": true,
       "placements": [
         { "category": "statisticsParser.display" }

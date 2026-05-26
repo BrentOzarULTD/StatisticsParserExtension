@@ -58,7 +58,7 @@ namespace StatisticsParser.Vsix.Controls
         {
             InitializeComponent();
             // Loaded/Unloaded keep the unified-settings change subscription from rooting
-            // a control whose Parse Statistics tab has been removed by SSMS.
+            // a control whose Statistics Parser tab has been removed by SSMS.
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
         }

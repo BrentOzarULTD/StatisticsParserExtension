@@ -9,7 +9,7 @@ that a newer Statistics Parser is out. We are *not* auto-updating — only
 - **Version source — "Option B":** a small JSON file committed to the repo and
   served from GitHub's raw CDN (not the rate-limited GitHub API).
 - **Passive notification:** a dismissible InfoBar-style banner at the top of the
-  Parse Statistics tab, shown when a newer version is known. Network fetch is
+  Statistics Parser tab, shown when a newer version is known. Network fetch is
   throttled to once per 24h.
 - **Active notification:** the About window auto-checks on open and also offers
   a manual **Check for Updates** button, alongside the current version number.
@@ -178,7 +178,7 @@ it is a deliberate user action.
    `SSMS.exe /UpdateConfiguration /RootSuffix Exp` → launch).
 3. **Up-to-date path:** with `latest-version.json` `version` ≤ installed
    version, open the About window → "You have the latest version."; no banner
-   on the Parse Statistics tab.
+   on the Statistics Parser tab.
 4. **Update-available path:** point at a manifest with a higher `version`,
    delete `%LocalAppData%\StatisticsParser\update-state.json` to clear the
    throttle, run Parse Statistics → banner appears; click Dismiss → banner gone

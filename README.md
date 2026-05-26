@@ -7,7 +7,7 @@
 [![forks badge]][forks]
 [![stars badge]][stars]
 
-An SSMS 22 extension that parses `STATISTICS IO` / `STATISTICS TIME` output from the Messages tab and renders it as a sortable, readable third tab — **Parse Statistics** — alongside the native Results and Messages tabs.
+An SSMS 22 extension that parses `STATISTICS IO` / `STATISTICS TIME` output from the Messages tab and renders it as a sortable, readable third tab — **Statistics Parser** — alongside the native Results and Messages tabs.
 
 C# port of [Jorriss/StatisticsParser](https://github.com/Jorriss/StatisticsParser), brought into the query window so you never have to copy/paste output into a separate web tool again.
 
@@ -23,9 +23,9 @@ C# port of [Jorriss/StatisticsParser](https://github.com/Jorriss/StatisticsParse
 
 ## Screenshots
 
-The Parse Statistics tab populated with per-statement IO and time tables (SSMS Bubblegum theme):
+The Statistics Parser tab populated with per-statement IO and time tables (SSMS Bubblegum theme):
 
-![Parse Statistics tab in SSMS dark theme](docs/images/screenshot_theme_bubblegum.png)
+![Statistics Parser tab in SSMS dark theme](docs/images/screenshot_theme_bubblegum.png)
 
 ## Requirements
 
@@ -59,13 +59,13 @@ The Parse Statistics tab populated with per-statement IO and time tables (SSMS B
 
    ![Parse Statistics in the query window right-click menu](docs/images/screenshot_right_click.png)
 
-3. The **Parse Statistics** tab appears next to the Messages tab.
+3. The **Statistics Parser** tab appears next to the Messages tab.
 
 Subsequent executions in the same query window auto-refresh the tab.
 
 ## Options
 
-Open **Tools → Options → Statistics Parser** to customize how the Parse Statistics tab renders.
+Open **Tools → Options → Statistics Parser** to customize how the Statistics Parser tab renders.
 
 ![Statistics Parser options page in SSMS](docs/images/screenshot_options.png)
 

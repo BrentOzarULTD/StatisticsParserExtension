@@ -95,7 +95,7 @@ Because monikers are unchanged, no code changes are needed:
 5. **No-reset check**: any user who customized a setting before this change
    should see that value preserved after upgrade, because monikers are
    unchanged.
-6. **Live update check**: the Parse Statistics tool window honors changes
+6. **Live update check**: the Statistics Parser tool window honors changes
    immediately (it subscribes to moniker change events) — change Banded Rows,
    parse, confirm rendering follows the new value without restart.
 

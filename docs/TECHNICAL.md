@@ -1,6 +1,6 @@
 # Statistics Parser SSMS Extension — Technical Requirements
 
-> Status: extension renders parsed output as a third tab ("Parse Statistics") inside the
+> Status: extension renders parsed output as a third tab ("Statistics Parser") inside the
 > SSMS query window's `SqlScriptEditorControl` Results/Messages tab strip. The original
 > dockable tool-window approach described in the early architecture has been superseded —
 > see §5 "In-Pane Results Tab" below.
@@ -76,7 +76,7 @@ A single command — **"Parse Statistics"** — appears in the right-click conte
 Behavior on invocation ([ParseStatisticsCommand.cs](../source/StatisticsParser.Vsix/Commands/ParseStatisticsCommand.cs)):
 1. Capture the full text content of the Messages tab (see §3).
 2. Pass the text to the Core parser.
-3. Inject (or refresh) a "Parse Statistics" tab inside the query window's Results/Messages tab strip and render parsed output into it (see §5).
+3. Inject (or refresh) a "Statistics Parser" tab inside the query window's Results/Messages tab strip and render parsed output into it (see §5).
 
 On the first invocation per query window, the supervisor also subscribes to SSMS query-completion events so subsequent query executions auto-refresh the tab content without requiring another right-click. Failures are reported to the **Statistics Parser — Diagnostics** Output pane; the pane stays empty when everything works.
 
@@ -260,7 +260,7 @@ Display fields (used by the rendering layer, not the parser):
 
 ### 5. In-Pane Results Tab
 
-The Stats Parser output is rendered as a third tab — labeled **"Parse Statistics"** — sitting inside the SSMS query window's `SqlScriptEditorControl` Results/Messages tab strip, alongside the native Results and Messages tabs. There is no separate dockable tool window.
+The Stats Parser output is rendered as a third tab — labeled **"Statistics Parser"** — sitting inside the SSMS query window's `SqlScriptEditorControl` Results/Messages tab strip, alongside the native Results and Messages tabs. There is no separate dockable tool window.
 
 This is achieved by reflecting into `SqlScriptEditorControl`'s WinForms `TabPageHost` (a `DisplaySqlResultsTabControl` that derives from or contains a `System.Windows.Forms.TabControl`) and calling its public `TabPages.Add(...)` to insert a new `TabPage`. The TabPage hosts a WinForms-Forms-Integration `ElementHost` whose `Child` is our WPF `StatisticsParserControl`. SSMS code paths and the WinForms TabControl API are stable, public, and well-documented; the only fragile step is the reflection on the `TabPageHost` property name itself. Both `SqlScriptEditorControl.TabPageHost` (public property) and the private `tabPagesHost` field are tried as fallbacks.
 
