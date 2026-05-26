@@ -92,6 +92,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Updates\UpdateCheckResult.cs" />
     <Compile Include="Updates\UpdateCheckService.cs" />
+    <Compile Include="Updates\SafeUri.cs" />
     <Compile Include="Updates\UpdateInfo.cs" />
     <Compile Include="Updates\UpdateLog.cs" />
     <Compile Include="Updates\UpdateState.cs" />

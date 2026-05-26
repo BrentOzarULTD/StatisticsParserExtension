@@ -115,8 +115,14 @@ namespace StatisticsParser.Vsix.Controls
             _pendingUpdate = info;
             UpdateBannerMessage.Text =
                 "A new Statistics Parser version (" + info.Version + ") is available! ";
-            if (!string.IsNullOrEmpty(info.Url))
-                UpdateBannerLink.NavigateUri = new Uri(info.Url, UriKind.Absolute);
+            if (SafeUri.TryCreateHttp(info.Url, out var navUri))
+            {
+                UpdateBannerLink.NavigateUri = navUri;
+            }
+            else if (!string.IsNullOrEmpty(info.Url))
+            {
+                UpdateLog.Warn("Banner: rejected non-http(s) manifest URL '{0}'; falling back to releases page", info.Url);
+            }
             if (!string.IsNullOrEmpty(info.Notes))
                 UpdateBanner.ToolTip = info.Notes;
             UpdateBanner.Visibility = Visibility.Visible;

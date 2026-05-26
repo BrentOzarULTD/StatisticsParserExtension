@@ -125,12 +125,15 @@ namespace StatisticsParser.Vsix.Controls
                 case UpdateStatus.UpdateAvailable when result.Update != null:
                     var info = result.Update;
                     UpdateStatusText.Inlines.Add(new Run("Version " + info.Version + " is available — "));
-                    var url = string.IsNullOrEmpty(info.Url)
-                        ? VsixDefaults.ReleasesLatestUrl
-                        : info.Url;
+                    if (!SafeUri.TryCreateHttp(info.Url, out var navUri))
+                    {
+                        if (!string.IsNullOrEmpty(info.Url))
+                            UpdateLog.Warn("About: rejected non-http(s) manifest URL '{0}'; falling back to releases page", info.Url);
+                        navUri = VsixDefaults.ReleasesLatestUri;
+                    }
                     var link = new Hyperlink(new Run("Download"))
                     {
-                        NavigateUri = new Uri(url, UriKind.Absolute),
+                        NavigateUri = navUri,
                     };
                     link.RequestNavigate += OnNavigate;
                     UpdateStatusText.Inlines.Add(link);
