@@ -8,7 +8,8 @@
         SizeToContent="WidthAndHeight"
         WindowStartupLocation="CenterOwner"
         Background="White"
-        Foreground="Black">
+        Foreground="Black"
+        Loaded="OnDialogLoaded">
     <Window.Resources>
         <Style TargetType="TextBlock">
             <Setter Property="Foreground" Value="Black" />
@@ -31,6 +32,10 @@
             <TextBlock x:Name="VersionText"
                        FontSize="12"
                        Margin="0,0,0,2" />
+            <TextBlock x:Name="UpdateStatusText"
+                       FontSize="12"
+                       Margin="0,0,0,2"
+                       TextWrapping="Wrap" />
             <TextBlock Text="Copyright © Brent Ozar Unlimited"
                        FontSize="12"
                        Margin="0,0,0,12" />
@@ -45,6 +50,12 @@
                        FontSize="12"
                        Margin="0,0,0,12" />
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CheckUpdatesButton"
+                        Content="Check for Updates"
+                        Padding="12,4"
+                        MinWidth="130"
+                        Margin="0,0,8,0"
+                        Click="OnCheckForUpdates" />
                 <Button x:Name="CopyButton"
                         Content="Copy Version Info"
                         Padding="12,4"

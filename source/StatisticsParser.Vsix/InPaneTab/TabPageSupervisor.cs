@@ -19,7 +19,7 @@ namespace StatisticsParser.Vsix.InPaneTab
     // StatisticsParserControl, manages our TabPage's lifecycle, hooks SSMS query-completion
     // events, and on each completion: re-creates the tab if SSMS removed it (it does, on query
     // start), refreshes the WPF control with the latest Messages text, and conditionally
-    // restores selection if the user had Parse Statistics active.
+    // restores selection if the user had the Statistics Parser tab active.
     //
     // Stored in a ConditionalWeakTable keyed on docView so the supervisor (and its event
     // subscriptions) get collected together with docView when the query window closes — no
@@ -27,7 +27,7 @@ namespace StatisticsParser.Vsix.InPaneTab
     internal sealed class TabPageSupervisor
     {
         private const string TabPageName = "StatsParserParseStatisticsTab";
-        private const string TabHeaderText = "Parse Statistics";
+        private const string TabHeaderText = "Statistics Parser";
 
         private static readonly ConditionalWeakTable<object, TabPageSupervisor> _supervisors
             = new ConditionalWeakTable<object, TabPageSupervisor>();

@@ -2,7 +2,7 @@
 
 ## Context
 
-The Parse Statistics tool window renders results in WPF `DataGrid`s. Today the
+The Statistics Parser tool window renders results in WPF `DataGrid`s. Today the
 implicit `DataGrid` style in `StatisticsParserControl.xaml` sets both
 `RowBackground` and `AlternatingRowBackground` to the *same* brush
 (`ToolWindowBackgroundBrushKey`), so there is no banding — every row uses the
@@ -34,7 +34,7 @@ Add a boolean property alongside `statisticsParser.suppressZeroColumns`:
 "statisticsParser.bandedRows": {
   "type": "boolean",
   "title": "Banded Rows",
-  "description": "Shade alternating rows in the Parse Statistics grids for easier reading.",
+  "description": "Shade alternating rows in the Statistics Parser grids for easier reading.",
   "default": true
 }
 ```

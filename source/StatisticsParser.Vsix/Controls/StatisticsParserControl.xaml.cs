@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Navigation;
 using Community.VisualStudio.Toolkit;
 using Microsoft.VisualStudio;
 using Microsoft.VisualStudio.PlatformUI;
@@ -15,6 +17,7 @@ using StatisticsParser.Core.Formatting;
 using StatisticsParser.Core.Models;
 using StatisticsParser.Core.Parsing;
 using StatisticsParser.Vsix.Options;
+using StatisticsParser.Vsix.Updates;
 
 namespace StatisticsParser.Vsix.Controls
 {
@@ -55,7 +58,7 @@ namespace StatisticsParser.Vsix.Controls
         {
             InitializeComponent();
             // Loaded/Unloaded keep the unified-settings change subscription from rooting
-            // a control whose Parse Statistics tab has been removed by SSMS.
+            // a control whose Statistics Parser tab has been removed by SSMS.
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
         }
@@ -84,7 +87,68 @@ namespace StatisticsParser.Vsix.Controls
                     StatisticsParserOptions.SuppressZeroColumnsMoniker,
                     StatisticsParserOptions.BandedRowsMoniker);
             }).FileAndForget("StatisticsParser/SubscribeUnified");
+
+            // Best-effort update check: throttled to once per 24h, opt-out-aware, never disrupts
+            // SSMS. Runs after settings are loaded so the opt-out value is honored on first launch.
+            ThreadHelper.JoinableTaskFactory.RunAsync(async () =>
+            {
+                var result = await UpdateCheckService.CheckAsync(force: false, respectOptOut: true, CancellationToken.None);
+                UpdateLog.Info("OnLoaded update check returned {0}", result.Status);
+                if (result.Status != UpdateStatus.UpdateAvailable || result.Update == null)
+                    return;
+                if (UpdateCheckService.IsDismissed(result.Update.Version))
+                {
+                    UpdateLog.Info("Banner suppressed — version {0} previously dismissed", result.Update.Version);
+                    return;
+                }
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                ShowUpdateBanner(result.Update);
+            }).FileAndForget("StatisticsParser/CheckForUpdates");
 #pragma warning restore VSSDK007
+        }
+
+        private UpdateInfo _pendingUpdate;
+
+        private void ShowUpdateBanner(UpdateInfo info)
+        {
+            if (info == null || info.Version == null) return;
+            _pendingUpdate = info;
+            UpdateBannerMessage.Text =
+                "A new Statistics Parser version (" + info.Version + ") is available! ";
+            if (SafeUri.TryCreateHttp(info.Url, out var navUri))
+            {
+                UpdateBannerLink.NavigateUri = navUri;
+            }
+            else if (!string.IsNullOrEmpty(info.Url))
+            {
+                UpdateLog.Warn("Banner: rejected non-http(s) manifest URL '{0}'; falling back to releases page", info.Url);
+            }
+            if (!string.IsNullOrEmpty(info.Notes))
+                UpdateBanner.ToolTip = info.Notes;
+            UpdateBanner.Visibility = Visibility.Visible;
+            UpdateLog.Info("Banner shown for version {0}", info.Version);
+        }
+
+        private void OnUpdateWhatsNew(object sender, RequestNavigateEventArgs e)
+        {
+            try
+            {
+                if (e?.Uri != null)
+                    VsShellUtilities.OpenSystemBrowser(e.Uri.AbsoluteUri);
+            }
+            catch { }
+            e.Handled = true;
+        }
+
+        private void OnUpdateDismiss(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                if (_pendingUpdate?.Version != null)
+                    UpdateCheckService.Dismiss(_pendingUpdate.Version);
+            }
+            catch { }
+            UpdateBanner.Visibility = Visibility.Collapsed;
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
