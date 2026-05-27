@@ -20,13 +20,19 @@
                         Executed="OnShowAboutExecuted" />
         <CommandBinding Command="{x:Static local:StatisticsParserControl.ShowOptionsCommand}"
                         Executed="OnShowOptionsExecuted" />
+        <CommandBinding Command="{x:Static local:StatisticsParserControl.SetStatisticsBaseCommand}"
+                        Executed="OnSetBaseExecuted"
+                        CanExecute="OnSetBaseCanExecute" />
+        <CommandBinding Command="{x:Static local:StatisticsParserControl.ClearStatisticsBaseCommand}"
+                        Executed="OnClearBaseExecuted"
+                        CanExecute="OnClearBaseCanExecute" />
     </UserControl.CommandBindings>
     <UserControl.InputBindings>
         <KeyBinding Modifiers="Ctrl+Shift" Key="C"
                     Command="{x:Static local:StatisticsParserControl.CopyAllOutputCommand}" />
     </UserControl.InputBindings>
     <UserControl.ContextMenu>
-        <ContextMenu>
+        <ContextMenu x:Name="ParserContextMenu" Opened="OnContextMenuOpened">
             <MenuItem Header="Copy All"
                       InputGestureText="Ctrl+Shift+C"
                       Command="{x:Static local:StatisticsParserControl.CopyAllOutputCommand}"
@@ -34,6 +40,25 @@
                 <MenuItem.Icon>
                     <imaging:CrispImage Width="16" Height="16"
                                         Moniker="{x:Static catalog:KnownMonikers.Copy}" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <Separator x:Name="CompareSeparator" />
+            <MenuItem x:Name="SetBaseMenuItem"
+                      Header="Set Statistics Base"
+                      Command="{x:Static local:StatisticsParserControl.SetStatisticsBaseCommand}"
+                      CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <imaging:CrispImage Width="16" Height="16"
+                                        Moniker="{x:Static catalog:KnownMonikers.Pin}" />
+                </MenuItem.Icon>
+            </MenuItem>
+            <MenuItem x:Name="ClearBaseMenuItem"
+                      Header="Clear Statistics Base"
+                      Command="{x:Static local:StatisticsParserControl.ClearStatisticsBaseCommand}"
+                      CommandTarget="{Binding PlacementTarget, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                <MenuItem.Icon>
+                    <imaging:CrispImage Width="16" Height="16"
+                                        Moniker="{x:Static catalog:KnownMonikers.Unpin}" />
                 </MenuItem.Icon>
             </MenuItem>
             <Separator />

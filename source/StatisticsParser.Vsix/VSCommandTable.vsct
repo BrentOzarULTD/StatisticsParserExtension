@@ -30,6 +30,28 @@
           <LocCanonicalName>Parse Statistics</LocCanonicalName>
         </Strings>
       </Button>
+      <Button guid="guidStatisticsParserCmdSet" id="cmdidSetStatisticsBase" priority="0x0110" type="Button">
+        <Parent guid="guidStatisticsParserCmdSet" id="ParseStatisticsGroup" />
+        <Icon guid="guidImages" id="bmpStatisticsParser" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings>
+          <ButtonText>Set Statistics Base</ButtonText>
+          <CanonicalName>Set Statistics Base</CanonicalName>
+          <LocCanonicalName>Set Statistics Base</LocCanonicalName>
+        </Strings>
+      </Button>
+      <Button guid="guidStatisticsParserCmdSet" id="cmdidClearStatisticsBase" priority="0x0120" type="Button">
+        <Parent guid="guidStatisticsParserCmdSet" id="ParseStatisticsGroup" />
+        <Icon guid="guidImages" id="bmpStatisticsParser" />
+        <CommandFlag>DynamicVisibility</CommandFlag>
+        <CommandFlag>DefaultInvisible</CommandFlag>
+        <Strings>
+          <ButtonText>Clear Statistics Base</ButtonText>
+          <CanonicalName>Clear Statistics Base</CanonicalName>
+          <LocCanonicalName>Clear Statistics Base</LocCanonicalName>
+        </Strings>
+      </Button>
       <Button guid="guidStatisticsParserCmdSet" id="cmdidAboutStatistics" priority="0x0100" type="Button">
         <Parent guid="guidStatisticsParserCmdSet" id="HelpAboutGroup" />
         <Icon guid="guidImages" id="bmpStatisticsParser" />
@@ -51,6 +73,12 @@
     <CommandPlacement guid="guidStatisticsParserCmdSet" id="cmdidParseStatistics" priority="0x0100">
       <Parent guid="guidSHLMainMenu" id="IDG_VS_TOOLS_EXT_TOOLS" />
     </CommandPlacement>
+    <CommandPlacement guid="guidStatisticsParserCmdSet" id="cmdidSetStatisticsBase" priority="0x0110">
+      <Parent guid="guidSHLMainMenu" id="IDG_VS_TOOLS_EXT_TOOLS" />
+    </CommandPlacement>
+    <CommandPlacement guid="guidStatisticsParserCmdSet" id="cmdidClearStatisticsBase" priority="0x0120">
+      <Parent guid="guidSHLMainMenu" id="IDG_VS_TOOLS_EXT_TOOLS" />
+    </CommandPlacement>
   </CommandPlacements>
 
   <KeyBindings>
@@ -68,6 +96,8 @@
       <IDSymbol name="HelpAboutGroup" value="0x1021" />
       <IDSymbol name="cmdidParseStatistics" value="0x0100" />
       <IDSymbol name="cmdidAboutStatistics" value="0x0101" />
+      <IDSymbol name="cmdidSetStatisticsBase" value="0x0102" />
+      <IDSymbol name="cmdidClearStatisticsBase" value="0x0103" />
     </GuidSymbol>
 
     <GuidSymbol name="queryWindowContextCommandSet" value="{33F13AC3-80BB-4ECB-85BC-225435603A5E}">

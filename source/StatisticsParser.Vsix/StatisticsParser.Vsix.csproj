@@ -74,11 +74,23 @@
     <Compile Include="Capture\MessagesCaptureResult.cs" />
     <Compile Include="Capture\MessagesTabReader.cs" />
     <Compile Include="Commands\AboutCommand.cs" />
+    <Compile Include="Commands\ClearStatisticsBaseCommand.cs" />
     <Compile Include="Commands\ParseStatisticsCommand.cs" />
+    <Compile Include="Commands\SetStatisticsBaseCommand.cs" />
     <Compile Include="Controls\AboutDialog.xaml.cs">
       <DependentUpon>AboutDialog.xaml</DependentUpon>
       <SubType>Code</SubType>
     </Compile>
+    <Compile Include="Controls\Formatting\DiffCellPolarityConverter.cs" />
+    <Compile Include="Controls\Formatting\IntegerThousandsConverter.cs" />
+    <Compile Include="Controls\Formatting\NumberFormatHelper.cs" />
+    <Compile Include="Controls\GridStyles.cs" />
+    <Compile Include="Controls\IoColumnHeaders.cs" />
+    <Compile Include="Controls\StatisticsDiffControl.xaml.cs">
+      <DependentUpon>StatisticsDiffControl.xaml</DependentUpon>
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="Controls\StatisticsDiffViewBuilder.cs" />
     <Compile Include="Controls\StatisticsParserControl.xaml.cs">
       <DependentUpon>StatisticsParserControl.xaml</DependentUpon>
       <SubType>Code</SubType>
@@ -113,6 +125,10 @@
   </ItemGroup>
   <ItemGroup>
     <Page Include="Controls\AboutDialog.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
+    </Page>
+    <Page Include="Controls\StatisticsDiffControl.xaml">
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>

@@ -38,10 +38,10 @@ StatisticsParserExtension.sln
     │   └── Parsing/              # Parser unit tests
     │
     └── StatisticsParser.Vsix/         # VSIX targeting SSMS 22 (64-bit, VS2026 shell)
-        ├── Commands/             # Right-click command handler (ParseStatisticsCommand)
+        ├── Commands/             # Right-click command handlers (ParseStatistics + Set/Clear Base + About)
         ├── Capture/              # Brokered-service Messages-tab text reader
-        ├── InPaneTab/            # ResultsTabInjector + TabPageSupervisor (in-pane tab plumbing)
-        ├── Controls/             # WPF UserControl rendered inside the in-pane tab
+        ├── InPaneTab/            # ResultsTabInjector + TabPageSupervisor (three-slot tab plumbing)
+        ├── Controls/             # WPF UserControls (parser + diff) + shared styles/formatting helpers
         ├── Diagnostics/          # Output-pane logger (silent on success)
         └── source.extension.vsixmanifest
 ```
@@ -260,20 +260,30 @@ Display fields (used by the rendering layer, not the parser):
 
 ### 5. In-Pane Results Tab
 
-The Stats Parser output is rendered as a third tab — labeled **"Statistics Parser"** — sitting inside the SSMS query window's `SqlScriptEditorControl` Results/Messages tab strip, alongside the native Results and Messages tabs. There is no separate dockable tool window.
+The Stats Parser output is rendered as up to three tabs inside the SSMS query window's `SqlScriptEditorControl` Results/Messages tab strip, alongside the native Results and Messages tabs. There is no separate dockable tool window.
 
-This is achieved by reflecting into `SqlScriptEditorControl`'s WinForms `TabPageHost` (a `DisplaySqlResultsTabControl` that derives from or contains a `System.Windows.Forms.TabControl`) and calling its public `TabPages.Add(...)` to insert a new `TabPage`. The TabPage hosts a WinForms-Forms-Integration `ElementHost` whose `Child` is our WPF `StatisticsParserControl`. SSMS code paths and the WinForms TabControl API are stable, public, and well-documented; the only fragile step is the reflection on the `TabPageHost` property name itself. Both `SqlScriptEditorControl.TabPageHost` (public property) and the private `tabPagesHost` field are tried as fallbacks.
+Tab strip layout (in stable order):
+
+| Slot | Header | When present | Refresh |
+|---|---|---|---|
+| Current | `Statistics Parser - Current` (or `Statistics Parser` before the compare feature has been used in the session) | After the first **Parse Statistics** invocation | Every F5 |
+| Base | `Statistics Parser - Base` | After **Set Statistics Base** | Never (frozen snapshot) |
+| Difference | `Statistics Parser - Difference` | While a base is active | Every F5 |
+
+This is achieved by reflecting into `SqlScriptEditorControl`'s WinForms `TabPageHost` (a `DisplaySqlResultsTabControl` that derives from or contains a `System.Windows.Forms.TabControl`) and calling its public `TabPages.Insert(...)` to insert each `TabPage` at a slot-stable index. Each TabPage hosts a WinForms-Forms-Integration `ElementHost` whose `Child` is either the WPF `StatisticsParserControl` (Current and Base tabs) or the WPF `StatisticsDiffControl` (Difference tab). SSMS code paths and the WinForms TabControl API are stable, public, and well-documented; the only fragile step is the reflection on the `TabPageHost` property name itself. Both `SqlScriptEditorControl.TabPageHost` (public property) and the private `tabPagesHost` field are tried as fallbacks.
 
 #### Components
 
-- [InPaneTab/ResultsTabInjector.cs](../source/StatisticsParser.Vsix/InPaneTab/ResultsTabInjector.cs) — thin entry point. Resolves the active query window's docView via `IVsMonitorSelection.SEID_DocumentFrame → __VSFPROPID.VSFPROPID_DocView`, then delegates to a per-docView `TabPageSupervisor`.
-- [InPaneTab/TabPageSupervisor.cs](../source/StatisticsParser.Vsix/InPaneTab/TabPageSupervisor.cs) — one instance per `SqlScriptEditorControl`. Owns the `TabPage` and the embedded `StatisticsParserControl`. Stored in a `ConditionalWeakTable<object, TabPageSupervisor>` keyed on the docView so the supervisor (and its event subscriptions) get garbage-collected together with the docView when the query window closes — no explicit unhook needed.
+- [InPaneTab/ResultsTabInjector.cs](../source/StatisticsParser.Vsix/InPaneTab/ResultsTabInjector.cs) — thin entry point. Resolves the active query window's docView via `IVsMonitorSelection.SEID_DocumentFrame → __VSFPROPID.VSFPROPID_DocView`, then delegates to a per-docView `TabPageSupervisor`. Also exposes `TryPromoteBase`, `TryClearBase`, and `QueryState` for the Set/Clear base commands and their `BeforeQueryStatus` callbacks.
+- [InPaneTab/TabPageSupervisor.cs](../source/StatisticsParser.Vsix/InPaneTab/TabPageSupervisor.cs) — one instance per `SqlScriptEditorControl`. Owns three independently-nullable slots (Base / Current / Difference), each with its own `TabPage` and WPF control. Caches the most recent Current-side `ParseResult` and Messages text so `PromoteToBase()` can snapshot without re-reading Messages. Stored in a `ConditionalWeakTable<object, TabPageSupervisor>` keyed on the docView so the supervisor (and its event subscriptions) get garbage-collected together with the docView when the query window closes — no explicit unhook needed.
 
 #### Lifecycle
 
-1. **First invocation** (right-click → Parse Statistics): the supervisor is created, the `TabPage` is added, the WPF control is filled in, and the new tab is selected. The supervisor reflects across `SqlScriptEditorControl` and its `m_sqlResultsControl` (a `DisplaySQLResultsControl`) for events whose names match the heuristic pattern `Completed | Executed | Finished | Stopped | Done` and subscribes to all matches via dynamically-built delegates (`Expression.Lambda(delegateType, ...)` adapts arbitrary event signatures).
-2. **Subsequent query executions** (F5): SSMS clears its tab strip on query start, so when our hooked completion event fires, the supervisor (a) re-resolves `TabPageHost` via reflection (in case SSMS replaced the tab control instance), (b) re-creates the `TabPage` if it's missing, (c) re-captures Messages text via the brokered service, (d) re-renders the WPF control. Selection is left at whatever SSMS chose — F5 naturally focuses Results, which is the SSMS-default UX we don't fight.
-3. **Query window closes**: docView is disposed, supervisor and event subscriptions are collected.
+1. **First invocation** (right-click → Parse Statistics): the supervisor is created, the Current `TabPage` is added, the WPF control is filled in, and the new tab is selected. The supervisor reflects across `SqlScriptEditorControl` and its `m_sqlResultsControl` (a `DisplaySQLResultsControl`) for events whose names match the heuristic pattern `Completed | Executed | Finished | Stopped | Done` and subscribes to all matches via dynamically-built delegates (`Expression.Lambda(delegateType, ...)` adapts arbitrary event signatures).
+2. **Subsequent query executions** (F5): SSMS clears its tab strip on query start, so when our hooked completion event fires, the supervisor (a) re-resolves `TabPageHost` via reflection (in case SSMS replaced the tab control instance), (b) re-inserts each present slot's `TabPage` at its stable index if it's missing, (c) re-captures Messages text via the brokered service, (d) re-renders the Current WPF control, (e) if a base is set, recomputes `Comparer.Compare(_baseParseResult, parsed, _baseCapturedAt)` and re-renders the Difference WPF control. Selection is left at whatever SSMS chose.
+3. **Set Statistics Base**: `TabPageSupervisor.PromoteToBase()` snapshots the cached Current `ParseResult` + text + the current UTC time, creates the Base and Difference tabs if they do not exist, renders the Base WPF control once (it never refreshes again), and immediately renders the Difference WPF control (initially all-zero deltas since base and current are identical at promotion time). Re-promotion silently replaces the existing base.
+4. **Clear Statistics Base**: `TabPageSupervisor.ClearBase()` removes the Base and Difference `TabPage`s from the strip and drops the cached base snapshot. The Current tab is untouched.
+5. **Query window closes**: docView is disposed, supervisor, all three WPF controls, and event subscriptions are collected. The base does not span query windows.
 
 #### WPF rendering inside the TabPage
 
@@ -289,6 +299,52 @@ The WPF `StatisticsParserControl` ([Controls/StatisticsParserControl.xaml](../so
 The WPF control should respect the active SSMS color theme by binding to VS resource keys (Phase 10). Theming flow across the `ElementHost` boundary is preserved by ambient property inheritance.
 
 **Sorting**: Deferred — see [TODO.md](TODO.md).
+
+### 6. Comparison Engine
+
+The Difference tab is driven by `StatisticsParser.Core.Comparison.Comparer`, a static, dependency-free diff algorithm that takes two `ParseResult` instances plus the base-capture timestamp and returns a `ComparisonResult`.
+
+#### Diff models ([source/StatisticsParser.Core/Comparison/](../source/StatisticsParser.Core/Comparison/))
+
+| Type | Purpose |
+|---|---|
+| `DiffPresence` (enum) | `BothMatched` / `OnlyInBase` / `OnlyInNew` — set on every per-row diff for rendering to drive polarity coloring. |
+| `IoRowDiff` | Per-table IO diff. For each numeric metric on `IoRow`, carries the base value, new value, signed delta, and percent change. Base/New are retained on the model for tooltip and report use even though the Difference tab renders only Δ / %Δ columns. |
+| `IoGroupDiff` | Per-statement IO diff: `TableId`, `Columns` (union — base-order preserved, then new-only appended, `PercentRead` last), `Data: List<IoRowDiff>`, `Total: IoRowDiff`, `Aligned`. |
+| `IoGrandTotalDiff` | Grand IO diff: `Columns` (union), per-table-name diffs sorted alphabetically case-insensitive, plus grand `Total`. |
+| `TimeRowDiff` | CPU + elapsed diff with `RowType`. |
+| `RowsAffectedDiff` | Per-statement and grand-total rows-affected diff, including label echoed from the new side. |
+| `CompletionTimeDiff` | Per-statement completion-time diff. `Delta = new - base` as a `TimeSpan`. |
+| `StatementDiff` | Pairs `IoGroupDiff` + per-statement `TimeRowDiff` list + `RowsAffectedDiff` + `CompletionTimeDiff` (any of which may be null when absent on both sides). |
+| `ComparisonResult` | Top-level: `StatementsAligned`, `Statements`, grand IO/time/rows-affected diffs, language, base-capture timestamp. |
+
+#### `Comparer.Compare(baseResult, newResult, baseCapturedAt)` algorithm
+
+1. Null-guard both arguments → throws `ArgumentNullException`.
+2. Extract `List<IoGroup>` from each `ParseResult.Data` and set `StatementsAligned = baseGroups.Count == newGroups.Count && baseGroups.Count > 0` (this is the user's stated semantic — IoGroup count parity drives per-statement alignment).
+3. If aligned, walk each `ParseResult.Data` once and slice it into **statement frames**. A frame opens on the first non-CompletionTime row after the previous frame, and closes when either (a) a `CompletionTimeRow` arrives, (b) a second `IoGroup` arrives while the frame already holds one, or (c) a second `RowsAffectedRow` arrives while the frame already holds one. Each frame collects at most one of: `IoGroup`, `RowsAffectedRow`, `CompletionTimeRow`, plus zero or more non-summary `TimeRow` entries. Summary `TimeRow`s, `ErrorRow`s, and `InfoRow`s are dropped from the comparison surface.
+4. Frames are filtered to those containing an `IoGroup`. The i-th IO-bearing frame on each side is paired into a `StatementDiff`.
+5. For each `IoGroupDiff`:
+   - Column union: base order preserved, new-only columns appended at the end, `PercentRead` always last.
+   - Row pairing by case-insensitive ordinal `TableName`. Matched pairs come first in base order; `OnlyInBase` rows follow in base order; `OnlyInNew` rows follow in new order.
+   - For every numeric metric: `Delta = New - Base` (or null if either side is null); `PercentChange = 100.0 * (New - Base) / Base` (or null when Base == 0).
+6. For each frame pair: `TimeRowDiff` list (paired by index across the frame's non-summary `TimeRow`s); `RowsAffectedDiff` (`OnlyInBase` / `OnlyInNew` when only one side present); `CompletionTimeDiff` similarly.
+7. **Grand IO diff** is always built from each side's `ParseResult.Total.IoTotal` data, paired by case-insensitive ordinal table name and sorted alphabetically.
+8. **Grand time diffs** are always built from each side's `Total.CompileTotal` / `Total.ExecutionTotal`.
+9. **Grand rows-affected** is the sum of all `RowsAffectedRow.Count` values across the whole `Data` stream on each side, with `OnlyInBase` / `OnlyInNew` when one side has no rows-affected lines at all.
+10. `Language` is taken from `newResult.Language ?? baseResult.Language ?? ParserLanguage.English`.
+
+#### Rendering
+
+The diff is rendered by `StatisticsDiffViewBuilder` into the `StatisticsDiffControl`'s content panel. Unlike the per-result builder, the diff builder uses a plain `Grid` panel rather than `DataGrid` for IO/time sections, because per-cell foreground brushes can be set directly during construction without per-cell `DataTrigger`s — and sortable columns are not needed on the diff view. Color polarity:
+
+- **Better** (delta < 0 for lower-is-better metrics): green
+- **Worse** (delta > 0 for lower-is-better metrics): red
+- **Neutral** (delta is zero or null): default tool-window text color
+- **OnlyInNew**: orange italic
+- **OnlyInBase**: gray italic
+
+In v1, every numeric metric on `IoRow` plus `CpuMs` / `ElapsedMs` is treated as lower-is-better. `SegmentSkipped` polarity is acknowledged in [TODO.md](TODO.md) as a follow-up (it is ambiguous for columnstore segment-elimination workloads).
 
 ## Build & Packaging
 

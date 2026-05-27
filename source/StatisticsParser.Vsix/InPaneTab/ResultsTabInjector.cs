@@ -8,7 +8,7 @@ using StatisticsParser.Vsix.Diagnostics;
 namespace StatisticsParser.Vsix.InPaneTab
 {
     // Thin entry point: resolves the active SQL query window's docView, hands off to the
-    // per-docView TabPageSupervisor which owns the TabPage, the WPF control, and the
+    // per-docView TabPageSupervisor which owns the TabPages, the WPF controls, and the
     // auto-refresh event hooks.
     internal static class ResultsTabInjector
     {
@@ -35,6 +35,63 @@ namespace StatisticsParser.Vsix.InPaneTab
             {
                 pane?.WriteFailure("ResultsTabInjector.TryShow", ex);
                 return false;
+            }
+        }
+
+        public static bool TryPromoteBase(AsyncPackage package, StatisticsParserDiagnosticsPane pane)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (package == null) throw new ArgumentNullException(nameof(package));
+            try
+            {
+                var docView = GetActiveDocView(package);
+                if (docView == null) return false;
+                if (!TabPageSupervisor.TryGet(docView, out var supervisor) || !supervisor.HasCurrent)
+                    return false;
+                return supervisor.PromoteToBase();
+            }
+            catch (Exception ex)
+            {
+                pane?.WriteFailure("ResultsTabInjector.TryPromoteBase", ex);
+                return false;
+            }
+        }
+
+        public static bool TryClearBase(AsyncPackage package, StatisticsParserDiagnosticsPane pane)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (package == null) throw new ArgumentNullException(nameof(package));
+            try
+            {
+                var docView = GetActiveDocView(package);
+                if (docView == null) return false;
+                if (!TabPageSupervisor.TryGet(docView, out var supervisor))
+                    return false;
+                return supervisor.ClearBase();
+            }
+            catch (Exception ex)
+            {
+                pane?.WriteFailure("ResultsTabInjector.TryClearBase", ex);
+                return false;
+            }
+        }
+
+        // BeforeQueryStatus-only path: must never create a supervisor (TryGet, not GetOrCreate)
+        // and must never throw — OLE menu fires constantly.
+        public static (bool HasCurrent, bool HasBase) QueryState(AsyncPackage package)
+        {
+            try
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                if (package == null) return (false, false);
+                var docView = GetActiveDocView(package);
+                if (docView == null) return (false, false);
+                if (!TabPageSupervisor.TryGet(docView, out var supervisor)) return (false, false);
+                return (supervisor.HasCurrent, supervisor.HasBase);
+            }
+            catch
+            {
+                return (false, false);
             }
         }
 

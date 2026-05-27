@@ -5,7 +5,10 @@ using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Windows.Forms;
 using System.Windows.Forms.Integration;
+using Community.VisualStudio.Toolkit;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Utilities.UnifiedSettings;
+using StatisticsParser.Core.Comparison;
 using StatisticsParser.Core.Models;
 using StatisticsParser.Core.Parsing;
 using StatisticsParser.Vsix.Capture;
@@ -15,25 +18,32 @@ using StatisticsParser.Vsix.Options;
 
 namespace StatisticsParser.Vsix.InPaneTab
 {
-    // One supervisor per SqlScriptEditorControl (i.e., per SSMS query window). Owns the WPF
-    // StatisticsParserControl, manages our TabPage's lifecycle, hooks SSMS query-completion
-    // events, and on each completion: re-creates the tab if SSMS removed it (it does, on query
-    // start), refreshes the WPF control with the latest Messages text, and conditionally
-    // restores selection if the user had the Statistics Parser tab active.
+    // One supervisor per SqlScriptEditorControl (i.e., per SSMS query window). Owns up to three
+    // tabs in the SSMS results tab strip — Base (frozen snapshot), Current (refreshes every F5),
+    // Difference (refreshes every F5 while a base exists). The Base/Difference tabs are only
+    // created after the user invokes Set Statistics Base.
     //
     // Stored in a ConditionalWeakTable keyed on docView so the supervisor (and its event
     // subscriptions) get collected together with docView when the query window closes — no
     // explicit unhook needed.
     internal sealed class TabPageSupervisor
     {
-        private const string TabPageName = "StatsParserParseStatisticsTab";
-        private const string TabHeaderText = "Statistics Parser";
+        private const string CurrentTabName = "StatsParserParseStatisticsTab";
+        private const string BaseTabName = "StatsParserParseStatisticsBaseTab";
+        private const string DiffTabName = "StatsParserParseStatisticsDiffTab";
+
+        // The Current tab uses the standalone "Statistics Parser" header when no base is set,
+        // and "Statistics Parser - Current" only while a base exists — so the three-tab family
+        // reads consistently when the user is comparing, without renaming the tab needlessly
+        // when there's nothing to compare against.
+        private const string CurrentTabHeaderStandalone = "Statistics Parser";
+        private const string CurrentTabHeaderInTriplet = "Statistics Parser - Current";
+        private const string BaseTabHeader = "Statistics Parser - Base";
+        private const string DiffTabHeader = "Statistics Parser - Difference";
 
         private static readonly ConditionalWeakTable<object, TabPageSupervisor> _supervisors
             = new ConditionalWeakTable<object, TabPageSupervisor>();
 
-        // Heuristic event-name patterns. Hooked events are still logged by name to the diagnostics
-        // pane so we can refine if we miss the right one or hook too aggressively.
         private static readonly string[] _eventNamePatterns =
         {
             "Completed", "Executed", "Finished", "Stopped", "Done"
@@ -43,13 +53,39 @@ namespace StatisticsParser.Vsix.InPaneTab
         private readonly AsyncPackage _package;
         private readonly StatisticsParserDiagnosticsPane _pane;
 
-        private TabPage _tabPage;
-        private StatisticsParserControl _wpfControl;
+        // Current slot — always created on first parse.
+        private TabPage _currentTab;
+        private StatisticsParserControl _currentControl;
+
+        // Base slot — created when the user invokes Set Statistics Base.
+        private TabPage _baseTab;
+        private StatisticsParserControl _baseControl;
+        private ParseResult _baseParseResult;
+        private string _baseText;
+        private DateTime _baseCapturedAt;
+
+        // Difference slot — created the first time we render a diff (after base is set + a parse).
+        private TabPage _diffTab;
+        private StatisticsDiffControl _diffControl;
+
+        // Caches the latest Current-side parse so PromoteToBase doesn't have to re-read Messages.
+        private ParseResult _currentParseResult;
+        private string _currentText;
+
         private bool _eventsHooked;
+        private bool _settingsHooked;
+        private IDisposable _settingsSubscription;
 
         public static TabPageSupervisor GetOrCreate(object docView, AsyncPackage package, StatisticsParserDiagnosticsPane pane)
         {
             return _supervisors.GetValue(docView, dv => new TabPageSupervisor(dv, package, pane));
+        }
+
+        // BeforeQueryStatus lookup: returns false (and out null) when no supervisor exists yet,
+        // so the menu callbacks don't accidentally create one and inject a tab.
+        public static bool TryGet(object docView, out TabPageSupervisor supervisor)
+        {
+            return _supervisors.TryGetValue(docView, out supervisor);
         }
 
         private TabPageSupervisor(object docView, AsyncPackage package, StatisticsParserDiagnosticsPane pane)
@@ -59,27 +95,96 @@ namespace StatisticsParser.Vsix.InPaneTab
             _pane = pane;
         }
 
-        // First-invocation render: ensures the tab exists, fills in the parsed content, selects
-        // the new tab (the user just asked for it), and hooks completion events for auto-refresh.
+        public bool HasCurrent => _currentParseResult != null;
+        public bool HasBase => _baseParseResult != null;
+
+        // First-invocation render: ensures the Current tab exists, fills it in, selects it, and
+        // hooks completion events for auto-refresh. If a base is already set, also refreshes the
+        // diff tab so the user sees the comparison without needing another F5.
         public void RenderInitial(string text, ParseResult parsed)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
 
             var tabControl = ResolveTabControl();
-            EnsureTabExists(tabControl);
-            _wpfControl.Render(text, parsed);
-            tabControl.SelectedTab = _tabPage;
+            EnsureCurrentTab(tabControl);
+            _currentParseResult = parsed;
+            _currentText = text;
+            _currentControl.Render(text, parsed);
+            tabControl.SelectedTab = _currentTab;
+
+            if (HasBase)
+            {
+                EnsureBaseTab(tabControl);
+                EnsureDiffTab(tabControl);
+                RefreshDiff();
+            }
 
             if (!_eventsHooked)
             {
                 HookQueryCompletionEvents();
                 _eventsHooked = true;
             }
+            if (!_settingsHooked)
+            {
+                SubscribeToSettingsChanges();
+                _settingsHooked = true;
+            }
+        }
+
+        // Snapshots the current parse result + text as the base. Creates a Base tab populated
+        // with that snapshot and the Difference tab (initially showing zero deltas since base
+        // and current are identical at promotion time). Silently replaces any existing base.
+        public bool PromoteToBase()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!HasCurrent) return false;
+
+            var tabControl = ResolveTabControl();
+            EnsureBaseTab(tabControl);
+            EnsureDiffTab(tabControl);
+
+            _baseParseResult = _currentParseResult;
+            _baseText = _currentText;
+            _baseCapturedAt = DateTime.UtcNow;
+            _baseControl.Render(_baseText, _baseParseResult);
+            UpdateCurrentTabHeader();
+            RefreshDiff();
+            return true;
+        }
+
+        // Clears the base + diff tabs and removes them from the strip. Current is untouched.
+        public bool ClearBase()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!HasBase) return false;
+
+            var tabControl = ResolveTabControl();
+            _baseParseResult = null;
+            _baseText = null;
+            _baseCapturedAt = default;
+            if (_baseTab != null && tabControl.TabPages.Contains(_baseTab))
+                tabControl.TabPages.Remove(_baseTab);
+            if (_diffTab != null && tabControl.TabPages.Contains(_diffTab))
+                tabControl.TabPages.Remove(_diffTab);
+            _baseTab = null;
+            _baseControl = null;
+            _diffTab = null;
+            _diffControl = null;
+            UpdateCurrentTabHeader();
+            return true;
+        }
+
+        // Reflects HasBase into the Current tab's header text. Called from PromoteToBase /
+        // ClearBase / EnsureCurrentTab so the header stays consistent with the strip layout.
+        private void UpdateCurrentTabHeader()
+        {
+            if (_currentTab == null) return;
+            var desired = HasBase ? CurrentTabHeaderInTriplet : CurrentTabHeaderStandalone;
+            if (_currentTab.Text != desired) _currentTab.Text = desired;
         }
 
         private TabControl ResolveTabControl()
         {
-            // Re-resolve every render in case SSMS replaces the TabPageHost between query runs.
             var hostObj = GetTabPageHost(_docView)
                 ?? throw new InvalidOperationException("SqlScriptEditorControl.TabPageHost is null.");
 
@@ -88,9 +193,6 @@ namespace StatisticsParser.Vsix.InPaneTab
                     "TabPageHost is neither a TabControl nor a container of one: " + hostObj.GetType().FullName);
         }
 
-        // SqlScriptEditorControl.TabPageHost (public property) — verified by the Stage-1 probe.
-        // Falls back to the private 'tabPagesHost' field if the property is missing in a future
-        // SSMS minor version.
         private static object GetTabPageHost(object docView)
         {
             var t = docView.GetType();
@@ -124,21 +226,151 @@ namespace StatisticsParser.Vsix.InPaneTab
             return null;
         }
 
-        private void EnsureTabExists(TabControl tabControl)
+        // Re-adds the existing TabPage instance if SSMS removed it from the strip on a new query;
+        // creates a fresh TabPage + WPF control only on first use.
+        private void EnsureCurrentTab(TabControl tabControl)
         {
             ThreadHelper.ThrowIfNotOnUIThread();
+            if (_currentTab != null && tabControl.TabPages.Contains(_currentTab))
+            {
+                UpdateCurrentTabHeader();
+                return;
+            }
+            if (_currentTab != null)
+            {
+                ReinsertTab(tabControl, _currentTab, CurrentSlot);
+                UpdateCurrentTabHeader();
+                return;
+            }
+            _currentControl = new StatisticsParserControl();
+            WireCompareCallbacks(_currentControl);
+            _currentTab = WrapAsTabPage(_currentControl, CurrentTabName, HeaderForCurrent());
+            ReinsertTab(tabControl, _currentTab, CurrentSlot);
+        }
 
-            if (_tabPage != null && tabControl.TabPages.Contains(_tabPage)) return;
+        private void EnsureBaseTab(TabControl tabControl)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (_baseTab != null && tabControl.TabPages.Contains(_baseTab)) return;
+            if (_baseTab != null)
+            {
+                ReinsertTab(tabControl, _baseTab, BaseSlot);
+                return;
+            }
+            _baseControl = new StatisticsParserControl();
+            WireCompareCallbacks(_baseControl);
+            _baseTab = WrapAsTabPage(_baseControl, BaseTabName, BaseTabHeader);
+            ReinsertTab(tabControl, _baseTab, BaseSlot);
+        }
 
-            _wpfControl = new StatisticsParserControl();
-            var elementHost = new ElementHost
+        private void EnsureDiffTab(TabControl tabControl)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (_diffTab != null && tabControl.TabPages.Contains(_diffTab)) return;
+            if (_diffTab != null)
+            {
+                ReinsertTab(tabControl, _diffTab, DiffSlot);
+                return;
+            }
+            _diffControl = new StatisticsDiffControl();
+            WireCompareCallbacks(_diffControl);
+            _diffTab = WrapAsTabPage(_diffControl, DiffTabName, DiffTabHeader);
+            ReinsertTab(tabControl, _diffTab, DiffSlot);
+        }
+
+        private string HeaderForCurrent() => HasBase ? CurrentTabHeaderInTriplet : CurrentTabHeaderStandalone;
+
+        // Capability flags are evaluated lazily at menu-open time so the menu reflects fresh
+        // state every right-click. The action callbacks marshal back to the UI thread via the
+        // toolkit JTF since WPF event handlers always run on it; we still guard with
+        // ThreadHelper.ThrowIfNotOnUIThread inside PromoteToBase / ClearBase.
+        // WPF command bindings and ContextMenu.Opened always raise on the UI thread, but the
+        // VSTHRD010 analyzer can't see through the lambda. The explicit ThrowIfNotOnUIThread
+        // both proves it to the analyzer and fails loudly if the assumption ever breaks.
+        private void WireCompareCallbacks(StatisticsParserControl control)
+        {
+            control.CanPromoteBase = () => { ThreadHelper.ThrowIfNotOnUIThread(); return HasCurrent; };
+            control.CanClearBase = () => { ThreadHelper.ThrowIfNotOnUIThread(); return HasBase; };
+            control.PromoteBaseAction = () => { ThreadHelper.ThrowIfNotOnUIThread(); SafeInvokePromote(); };
+            control.ClearBaseAction = () => { ThreadHelper.ThrowIfNotOnUIThread(); SafeInvokeClear(); };
+        }
+
+        private void WireCompareCallbacks(StatisticsDiffControl control)
+        {
+            // The diff tab intentionally only exposes Clear (no Set) on its context menu —
+            // promoting a snapshot belongs to the Base / Current tabs.
+            control.CanClearBase = () => { ThreadHelper.ThrowIfNotOnUIThread(); return HasBase; };
+            control.ClearBaseAction = () => { ThreadHelper.ThrowIfNotOnUIThread(); SafeInvokeClear(); };
+        }
+
+        private void SafeInvokePromote()
+        {
+            try
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                PromoteToBase();
+            }
+            catch (Exception ex)
+            {
+                _pane?.WriteFailure("TabPageSupervisor.PromoteToBase via context menu", ex);
+            }
+        }
+
+        private void SafeInvokeClear()
+        {
+            try
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                ClearBase();
+            }
+            catch (Exception ex)
+            {
+                _pane?.WriteFailure("TabPageSupervisor.ClearBase via context menu", ex);
+            }
+        }
+
+        // Slot ordinals: Base < Current < Diff (when present). The reinsert helper inserts the
+        // tab so the relative ordering across our owned tabs is stable, regardless of what SSMS
+        // re-added between query runs.
+        private enum Slot { Base = 0, Current = 1, Diff = 2 }
+        private static Slot BaseSlot => Slot.Base;
+        private static Slot CurrentSlot => Slot.Current;
+        private static Slot DiffSlot => Slot.Diff;
+
+        private void ReinsertTab(TabControl tabControl, TabPage tab, Slot slot)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (tabControl.TabPages.Contains(tab)) return;
+
+            // Find the index of the first owned tab with a higher slot value; insert before it.
+            int insertAt = tabControl.TabPages.Count;
+            for (int i = 0; i < tabControl.TabPages.Count; i++)
+            {
+                var existing = tabControl.TabPages[i];
+                Slot? existingSlot =
+                    existing == _baseTab ? (Slot?)Slot.Base :
+                    existing == _currentTab ? (Slot?)Slot.Current :
+                    existing == _diffTab ? (Slot?)Slot.Diff :
+                    null;
+                if (existingSlot.HasValue && (int)existingSlot.Value > (int)slot)
+                {
+                    insertAt = i;
+                    break;
+                }
+            }
+            tabControl.TabPages.Insert(insertAt, tab);
+        }
+
+        private static TabPage WrapAsTabPage(System.Windows.UIElement wpfControl, string name, string header)
+        {
+            var host = new ElementHost
             {
                 Dock = DockStyle.Fill,
-                Child = _wpfControl,
+                Child = wpfControl,
             };
-            _tabPage = new TabPage(TabHeaderText) { Name = TabPageName };
-            _tabPage.Controls.Add(elementHost);
-            tabControl.TabPages.Add(_tabPage);
+            var page = new TabPage(header) { Name = name };
+            page.Controls.Add(host);
+            return page;
         }
 
         private void HookQueryCompletionEvents()
@@ -202,10 +434,6 @@ namespace StatisticsParser.Vsix.InPaneTab
             return hooked;
         }
 
-        // Builds a delegate of the event's actual delegate type whose body forwards (sender, args)
-        // to OnQueryCompletionEvent. Uses Expression.Lambda so we can adapt to arbitrary delegate
-        // signatures (EventHandler, EventHandler<T>, custom delegate types) without compile-time
-        // knowledge.
         private Delegate BuildHandler(Type delegateType)
         {
             var invokeMethod = delegateType.GetMethod("Invoke")
@@ -237,7 +465,6 @@ namespace StatisticsParser.Vsix.InPaneTab
 
         private void OnQueryCompletionEvent(object sender, EventArgs e)
         {
-            // Events may fire from background threads; hop to UI thread for all SSMS work.
             _ = _package.JoinableTaskFactory.RunAsync(async () =>
             {
                 try
@@ -252,7 +479,7 @@ namespace StatisticsParser.Vsix.InPaneTab
                         await _package.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
                         _pane?.WriteFailure("OnQueryCompletionEvent", ex);
                     }
-                    catch { /* best-effort logging */ }
+                    catch { }
                 }
             });
         }
@@ -282,22 +509,126 @@ namespace StatisticsParser.Vsix.InPaneTab
 
             if (capture.Status != MessagesCaptureStatus.Ok)
             {
-                // Quiet: empty Messages on a non-statistics query is normal during auto-refresh.
                 if (capture.Status != MessagesCaptureStatus.EmptyMessages && capture.Error != null)
                     _pane?.WriteFailure("Auto-refresh capture (" + capture.Status + ")", capture.Error);
                 return;
             }
 
             ParseResult parsed;
-            try { parsed = Parser.ParseData(capture.Text, StatisticsParserOptions.ResolveLanguage(capture.Text), StatisticsParserOptions.SuppressZeroColumns); }
+            try
+            {
+                parsed = Parser.ParseData(
+                    capture.Text,
+                    StatisticsParserOptions.ResolveLanguage(capture.Text),
+                    StatisticsParserOptions.SuppressZeroColumns);
+            }
             catch (Exception ex)
             {
                 _pane?.WriteFailure("RefreshAsync.Parser", ex);
                 return;
             }
 
-            EnsureTabExists(tabControl);
-            _wpfControl.Render(capture.Text, parsed);
+            EnsureCurrentTab(tabControl);
+            _currentParseResult = parsed;
+            _currentText = capture.Text;
+            _currentControl.Render(capture.Text, parsed);
+
+            if (HasBase)
+            {
+                EnsureBaseTab(tabControl);
+                // Base tab content is frozen — re-render with the cached snapshot only if SSMS
+                // tossed the WPF control along with the tab (i.e., we just rebuilt it).
+                if (_baseControl != null && _baseTab != null && tabControl.TabPages.Contains(_baseTab))
+                    _baseControl.Render(_baseText, _baseParseResult);
+                EnsureDiffTab(tabControl);
+                RefreshDiff();
+            }
+        }
+
+        // Parse-affecting settings (Language, SuppressZeroColumns) change what the parser
+        // produces, so they invalidate both cached ParseResults. The Base WPF control is
+        // frozen — it never refreshes on its own — so the supervisor owns the re-parse +
+        // re-render path for it. The Current and Diff WPF controls also self-refresh from
+        // their own subscriptions; the duplicate work is intentional, since the supervisor
+        // is the only one tracking the original captured text for both sides at once.
+        private void SubscribeToSettingsChanges()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+#pragma warning disable VSSDK007
+            _package.JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    var manager = await VS.GetRequiredServiceAsync<SVsUnifiedSettingsManager, ISettingsManager>();
+                    var reader = manager.GetWriter("StatisticsParser");
+                    _settingsSubscription = reader.SubscribeToChanges(OnSettingsChanged,
+                        StatisticsParserOptions.LanguageMoniker,
+                        StatisticsParserOptions.SuppressZeroColumnsMoniker);
+                }
+                catch (Exception ex)
+                {
+                    await _package.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+                    _pane?.WriteFailure("TabPageSupervisor.SubscribeToSettingsChanges", ex);
+                }
+            }).FileAndForget("StatisticsParser/TabPageSupervisor/Subscribe");
+#pragma warning restore VSSDK007
+        }
+
+        private void OnSettingsChanged(SettingsUpdate update)
+        {
+#pragma warning disable VSSDK007
+            _package.JoinableTaskFactory.RunAsync(async () =>
+            {
+                try
+                {
+                    var manager = await VS.GetRequiredServiceAsync<SVsUnifiedSettingsManager, ISettingsManager>();
+                    var reader = manager.GetWriter("StatisticsParser");
+                    StatisticsParserOptions.Refresh(reader);
+                    await _package.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+
+                    if (_baseText != null)
+                    {
+                        _baseParseResult = Parser.ParseData(
+                            _baseText,
+                            StatisticsParserOptions.ResolveLanguage(_baseText),
+                            StatisticsParserOptions.SuppressZeroColumns);
+                        _baseControl?.Render(_baseText, _baseParseResult);
+                    }
+                    if (_currentText != null)
+                    {
+                        _currentParseResult = Parser.ParseData(
+                            _currentText,
+                            StatisticsParserOptions.ResolveLanguage(_currentText),
+                            StatisticsParserOptions.SuppressZeroColumns);
+                    }
+                    if (HasBase) RefreshDiff();
+                }
+                catch (Exception ex)
+                {
+                    try
+                    {
+                        await _package.JoinableTaskFactory.SwitchToMainThreadAsync(_package.DisposalToken);
+                        _pane?.WriteFailure("TabPageSupervisor.OnSettingsChanged", ex);
+                    }
+                    catch { }
+                }
+            }).FileAndForget("StatisticsParser/TabPageSupervisor/SettingsChanged");
+#pragma warning restore VSSDK007
+        }
+
+        private void RefreshDiff()
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            if (!HasBase || _diffControl == null || _currentParseResult == null) return;
+            try
+            {
+                var diff = Comparer.Compare(_baseParseResult, _currentParseResult, _baseCapturedAt);
+                _diffControl.RenderDiff(diff);
+            }
+            catch (Exception ex)
+            {
+                _pane?.WriteFailure("RefreshDiff", ex);
+            }
         }
 
         private static FieldInfo FindField(Type t, string name)

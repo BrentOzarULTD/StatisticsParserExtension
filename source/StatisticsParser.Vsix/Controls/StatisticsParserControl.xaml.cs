@@ -40,6 +40,24 @@ namespace StatisticsParser.Vsix.Controls
             name: nameof(ShowOptionsCommand),
             ownerType: typeof(StatisticsParserControl));
 
+        public static readonly RoutedUICommand SetStatisticsBaseCommand = new RoutedUICommand(
+            text: "Set Statistics Base",
+            name: nameof(SetStatisticsBaseCommand),
+            ownerType: typeof(StatisticsParserControl));
+
+        public static readonly RoutedUICommand ClearStatisticsBaseCommand = new RoutedUICommand(
+            text: "Clear Statistics Base",
+            name: nameof(ClearStatisticsBaseCommand),
+            ownerType: typeof(StatisticsParserControl));
+
+        // Set by the owning TabPageSupervisor when this control is created. Wired this way
+        // (rather than the WPF control reaching for the supervisor or the package) so the
+        // control stays trivially testable and doesn't carry global-state dependencies.
+        public Func<bool> CanPromoteBase { get; set; }
+        public Func<bool> CanClearBase { get; set; }
+        public Action PromoteBaseAction { get; set; }
+        public Action ClearBaseAction { get; set; }
+
         // Best-effort page argument handed to the built-in Tools > Options command so the dialog
         // lands on the Statistics Parser page. The extension uses Unified Settings (registration.json,
         // category "statisticsParser") and has no DialogPage GUID, so this is the category moniker.
@@ -332,6 +350,45 @@ namespace StatisticsParser.Vsix.Controls
             }
             dlg.ShowDialog();
             e.Handled = true;
+        }
+
+        // Evaluated lazily at menu-open time so the supervisor's HasCurrent / HasBase state
+        // is always fresh — even though it can change at any time (PromoteToBase, ClearBase,
+        // a query completion that drops the cached Current data).
+        private void OnSetBaseCanExecute(object sender, CanExecuteRoutedEventArgs e)
+        {
+            e.CanExecute = CanPromoteBase?.Invoke() ?? false;
+            e.Handled = true;
+        }
+
+        private void OnSetBaseExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            PromoteBaseAction?.Invoke();
+            e.Handled = true;
+        }
+
+        private void OnClearBaseCanExecute(object sender, CanExecuteRoutedEventArgs e)
+        {
+            e.CanExecute = CanClearBase?.Invoke() ?? false;
+            e.Handled = true;
+        }
+
+        private void OnClearBaseExecuted(object sender, ExecutedRoutedEventArgs e)
+        {
+            ClearBaseAction?.Invoke();
+            e.Handled = true;
+        }
+
+        // ContextMenu.Opened fires before WPF re-evaluates per-item CanExecute, so we
+        // explicitly drive visibility from the same capability flags. Set/Clear collapse
+        // entirely (separator follows) when both are unavailable.
+        private void OnContextMenuOpened(object sender, RoutedEventArgs e)
+        {
+            bool canSet = CanPromoteBase?.Invoke() ?? false;
+            bool canClear = CanClearBase?.Invoke() ?? false;
+            SetBaseMenuItem.Visibility = canSet ? Visibility.Visible : Visibility.Collapsed;
+            ClearBaseMenuItem.Visibility = canClear ? Visibility.Visible : Visibility.Collapsed;
+            CompareSeparator.Visibility = (canSet || canClear) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void OnShowOptionsExecuted(object sender, ExecutedRoutedEventArgs e)

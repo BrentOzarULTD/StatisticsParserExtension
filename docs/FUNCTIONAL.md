@@ -156,3 +156,64 @@ Alongside the tables, the tool also surfaces:
 - **Rows affected** — displayed inline wherever it appears in the output
 - **Error messages** — SQL Server `Msg` errors are shown in red text
 - **Completion time** — statement completion timestamps; the date follows the SSMS UI display language, while the leading label is echoed verbatim from the message
+
+## Compare Statistics Output
+
+You can pin the current parse result as a baseline so a tuned re-run is rendered side-by-side, showing exactly which tables and statements got cheaper or more expensive.
+
+### Commands
+
+Two commands appear in the query body right-click menu (alongside **Parse Statistics**) and in the **Tools** menu:
+
+- **Set Statistics Base** — visible only after you have run **Parse Statistics** at least once in the current query window. Snapshots the current parse result as the baseline.
+- **Clear Statistics Base** — visible only while a baseline is active. Removes the Base and Difference tabs.
+
+If you invoke **Set Statistics Base** while a baseline is already active, the previous snapshot is silently replaced by the current parse result. There is no prompt.
+
+### Three-tab layout
+
+When a baseline is active, the SSMS results tab strip shows three tabs:
+
+| Tab | Content | Refresh |
+|---|---|---|
+| **Statistics Parser - Base** | The frozen baseline snapshot. | Never refreshes. |
+| **Statistics Parser - Current** | The latest parse result. | Refreshes every F5. |
+| **Statistics Parser - Difference** | Per-statement and grand-total deltas. | Refreshes every F5. |
+
+When no baseline is set, only the **Statistics Parser - Current** tab is shown (this is what the single tab is named once you have used the compare feature; before any compare command is invoked, the tab is simply the existing parse-results tab from previous releases).
+
+### Difference tab content
+
+The Difference tab presents Δ (delta) and %Δ (percent change) columns for every metric — no Base/New columns. From top to bottom:
+
+1. **Header banner** — when the baseline was captured and the timestamp of the current view.
+2. **Per-statement sections** (when the base and current parses produced the same number of `STATISTICS IO` blocks):
+   - **Rows affected** — `Δ ±N (±X.XX%)` for that statement's rows-affected line, plus presence indicators when only one side emitted the line.
+   - **IO** grid — `Table | Δ {metric} | %Δ {metric}` for each metric, with a totals row pinned at the bottom showing the delta of the per-side per-statement totals.
+   - **Time** grid — `Section | Δ CPU | %Δ CPU | Δ Elapsed | %Δ Elapsed` with a totals row.
+   - **Completion time** — the current side's timestamp with a `Δ ±hh:mm:ss.fff vs base` annotation.
+3. **Totals — IO** — grand-total IO diff across all statements (always shown).
+4. **Totals — Time** — grand-total Compile + Execution time diff (always shown).
+5. **Total rows affected** — sum of all rows-affected lines on each side with the delta.
+6. **Misalignment notice** — when the base and current parses produced different numbers of `STATISTICS IO` blocks, per-statement sections are skipped and a notice explains why; only the grand totals are rendered.
+
+### Color polarity
+
+Numeric metrics in v1 are all treated as **lower-is-better** (fewer reads, less CPU, less elapsed time). Cells are colored:
+
+- **Green** — delta < 0 (improvement vs. base)
+- **Red** — delta > 0 (regression vs. base)
+- **Default text color** — delta is zero
+- **Orange italic** — table or row is new (only present in the current parse)
+- **Gray italic** — table or row was in the base but is missing from the current parse
+
+Color polarity adapts to the SSMS theme (light, dark, blue) and the diff view re-renders on a live theme switch.
+
+When the base value of a metric is zero, the %Δ cell is rendered blank rather than showing infinity or "n/a".
+
+### Scope
+
+- Diff scope is per-statement when `STATISTICS IO` block counts align between the two runs; grand totals are always shown.
+- Error rows and pass-through info lines from the Messages tab are not diffed.
+- Each query window has its own independent baseline — the baseline does not span query windows.
+- Closing the query window drops the baseline; it is not persisted across sessions.

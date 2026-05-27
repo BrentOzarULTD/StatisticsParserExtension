@@ -35,6 +35,8 @@ namespace StatisticsParser.Vsix
         public const int HelpAboutGroup = 0x1021;
         public const int cmdidParseStatistics = 0x0100;
         public const int cmdidAboutStatistics = 0x0101;
+        public const int cmdidSetStatisticsBase = 0x0102;
+        public const int cmdidClearStatisticsBase = 0x0103;
         public const int queryWindowContextMenu = 0x0050;
         public const int bmpStatisticsParser = 0x0001;
     }
